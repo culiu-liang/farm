@@ -1,0 +1,2830 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<title>🚜 农场大亨 - 昼夜循环版</title>
+<style>
+  * { margin: 0; padding: 0; box-sizing: border-box; user-select: none; }
+  body { font-family: "Microsoft YaHei", sans-serif; overflow: hidden; background: #000; }
+  #canvas3d { display: block; width: 100vw; height: 100vh; }
+
+  .ui-layer { position: fixed; pointer-events: none; z-index: 10; }
+  .ui-layer > * { pointer-events: auto; }
+
+  .top-bar {
+    top: 15px; left: 50%; transform: translateX(-50%);
+    background: linear-gradient(135deg, rgba(255,248,220,0.95), rgba(255,235,205,0.95));
+    border-radius: 25px; padding: 8px 20px;
+    display: flex; gap: 10px; align-items: center;
+    box-shadow: 0 8px 32px rgba(0,0,0,0.3);
+    border: 3px solid #d4a017;
+    backdrop-filter: blur(10px);
+    flex-wrap: wrap; justify-content: center;
+    max-width: 95vw;
+  }
+  .title { font-size: 18px; font-weight: bold; color: #5a3e1b; margin-right: 8px; }
+  .stat {
+    background: #fff; padding: 4px 10px; border-radius: 12px;
+    font-size: 13px; font-weight: bold; border: 2px solid #d4a017; color: #5a3e1b;
+    display: flex; align-items: center; gap: 4px;
+  }
+  .level-stat { background: linear-gradient(135deg, #fff9c4, #ffeb3b); border-color: #f57f17; }
+  .time-stat { background: linear-gradient(135deg, #e3f2fd, #bbdefb); border-color: #1976d2; font-size: 14px; }
+  .pressure-stat { border-color: #e74c3c; }
+  .pressure-stat.danger {
+    background: linear-gradient(135deg, #ff6b6b, #ee5a52);
+    color: white;
+    animation: pulse-danger 1s infinite;
+  }
+  @keyframes pulse-danger {
+    0%, 100% { transform: scale(1); }
+    50% { transform: scale(1.08); }
+  }
+
+  .hint {
+    top: 80px; left: 15px;
+    background: linear-gradient(135deg, rgba(0,0,0,0.85), rgba(30,30,30,0.85));
+    color: white; padding: 10px 14px; border-radius: 12px;
+    font-size: 11px; line-height: 1.5;
+    border: 2px solid rgba(255,215,0,0.3);
+    max-width: 230px; max-height: 160px; overflow-y: auto;
+  }
+  .hint b { color: #ffd700; }
+  .hint .warning { color: #ff6b6b; font-weight: bold; }
+  .hint .new { color: #00e676; font-weight: bold; }
+
+  .panel {
+    background: linear-gradient(135deg, rgba(255,248,220,0.95), rgba(255,235,205,0.95));
+    border-radius: 20px; padding: 12px;
+    box-shadow: 0 8px 32px rgba(0,0,0,0.3);
+    border: 3px solid #d4a017;
+    backdrop-filter: blur(10px);
+  }
+
+  .shop-panel { top: 250px; left: 15px; width: 230px; max-height: calc(100vh - 280px); overflow-y: auto; }
+  .shop-panel h3, .warehouse-panel h3, .achievements-panel h3, .events-panel h3 {
+    text-align: center; color: #5a3e1b; font-size: 14px;
+    border-bottom: 2px dashed #d4a017; padding-bottom: 6px; margin-bottom: 8px;
+  }
+  
+  .shop-item {
+    display: flex; justify-content: space-between; align-items: center;
+    padding: 5px; margin-bottom: 5px;
+    background: rgba(255,255,255,0.6);
+    border-radius: 8px;
+    font-size: 11px;
+  }
+  .shop-item:hover { background: rgba(255,255,255,0.9); transform: translateX(3px); }
+  .shop-btn {
+    background: linear-gradient(135deg, #9b59b6, #8e44ad);
+    color: white; border: none; padding: 3px 8px;
+    border-radius: 10px; cursor: pointer; font-size: 10px; font-weight: bold;
+    white-space: nowrap;
+  }
+  .shop-btn:hover:not(:disabled) { transform: translateY(-2px); }
+  .shop-btn:disabled { opacity: 0.5; cursor: not-allowed; background: #95a5a6; }
+
+  .warehouse-panel { top: 80px; right: 15px; width: 210px; max-height: calc(100vh - 380px); overflow-y: auto; }
+  .achievements-panel { bottom: 100px; right: 15px; width: 210px; max-height: 180px; overflow-y: auto; }
+  .achievement-item {
+    padding: 4px 6px; margin-bottom: 3px;
+    background: rgba(255,255,255,0.5);
+    border-radius: 6px;
+    font-size: 10px;
+    display: flex; justify-content: space-between;
+    border-left: 3px solid #ccc;
+  }
+  .achievement-item.unlocked { background: linear-gradient(135deg, #fff9c4, #ffeb3b); border-left-color: #f57f17; }
+  .achievement-item.locked { opacity: 0.6; }
+
+  .events-panel { bottom: 300px; right: 15px; width: 210px; }
+  .event-item {
+    padding: 6px 8px; margin-bottom: 4px;
+    background: linear-gradient(135deg, #ffe0b2, #ffcc80);
+    border-radius: 8px;
+    font-size: 11px;
+    font-weight: bold;
+    animation: event-glow 2s infinite;
+  }
+  @keyframes event-glow {
+    0%, 100% { box-shadow: 0 0 10px rgba(255,152,0,0.5); }
+    50% { box-shadow: 0 0 20px rgba(255,152,0,0.8); }
+  }
+  .event-item.danger {
+    background: linear-gradient(135deg, #ffcdd2, #ef9a9a);
+    animation: danger-glow 1s infinite;
+  }
+  @keyframes danger-glow {
+    0%, 100% { box-shadow: 0 0 10px rgba(244,67,54,0.5); }
+    50% { box-shadow: 0 0 20px rgba(244,67,54,0.9); }
+  }
+  .event-item.good { background: linear-gradient(135deg, #c8e6c9, #81c784); }
+
+  .product-row {
+    display: flex; justify-content: space-between; align-items: center;
+    padding: 4px 0; font-weight: bold; color: #5a3e1b; font-size: 12px;
+  }
+  .sell-btn {
+    background: linear-gradient(135deg, #32cd32, #228b22);
+    color: white; border: none; padding: 3px 8px;
+    border-radius: 10px; cursor: pointer; font-size: 10px; font-weight: bold;
+  }
+  .sell-btn:hover:not(:disabled) { transform: translateY(-2px); }
+
+  .sell-all-btn {
+    width: 100%;
+    margin-top: 8px;
+    background: linear-gradient(135deg, #f1c40f, #f39c12);
+    color: #5a3e1b; border: none; padding: 6px;
+    border-radius: 12px; cursor: pointer; font-size: 12px; font-weight: bold;
+    border: 2px solid #fff;
+  }
+  .sell-all-btn:hover:not(:disabled) { transform: translateY(-2px); }
+
+  .quick-actions {
+    bottom: 20px; left: 50%; transform: translateX(-50%);
+    display: flex; gap: 10px; flex-wrap: wrap; justify-content: center;
+  }
+  .quick-btn {
+    background: linear-gradient(135deg, #ff8c00, #d2691e);
+    color: white; border: none;
+    padding: 10px 16px; border-radius: 25px;
+    font-size: 12px; font-weight: bold;
+    cursor: pointer;
+    box-shadow: 0 4px 15px rgba(0,0,0,0.3);
+    border: 2px solid #fff;
+  }
+  .quick-btn:hover:not(:disabled) { transform: translateY(-2px); }
+  .quick-btn:disabled { opacity: 0.5; cursor: not-allowed; }
+  .quick-btn.green { background: linear-gradient(135deg, #32cd32, #228b22); }
+  .quick-btn.blue { background: linear-gradient(135deg, #4a90e2, #2c5f9e); }
+  .quick-btn.pink { background: linear-gradient(135deg, #ff69b4, #db7093); }
+  .quick-btn.red { background: linear-gradient(135deg, #e74c3c, #c0392b); }
+  .quick-btn.gold { background: linear-gradient(135deg, #ffd700, #ffa000); color: #5a3e1b; }
+  .quick-btn.night { background: linear-gradient(135deg, #1a237e, #311b92); }
+
+  .mode-indicator {
+    top: 15px; right: 240px;
+    background: linear-gradient(135deg, rgba(255,215,0,0.95), rgba(255,165,0,0.95));
+    color: #5a3e1b;
+    padding: 6px 12px;
+    border-radius: 15px;
+    font-size: 12px;
+    font-weight: bold;
+    border: 2px solid #fff;
+  }
+
+  .music-control {
+    bottom: 80px; left: 15px;
+    background: linear-gradient(135deg, rgba(255,248,220,0.95), rgba(255,235,205,0.95));
+    border-radius: 15px; padding: 6px 10px;
+    box-shadow: 0 8px 32px rgba(0,0,0,0.3);
+    border: 2px solid #d4a017;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+  }
+  .music-btn {
+    background: linear-gradient(135deg, #3498db, #2c5f9e);
+    color: white; border: none;
+    width: 30px; height: 30px;
+    border-radius: 50%;
+    cursor: pointer;
+    font-size: 14px;
+  }
+  .volume-slider {
+    width: 60px; height: 4px;
+    border-radius: 2px;
+    background: #ddd;
+    outline: none;
+    -webkit-appearance: none;
+  }
+  .volume-slider::-webkit-slider-thumb {
+    -webkit-appearance: none;
+    width: 12px; height: 12px;
+    border-radius: 50%;
+    background: linear-gradient(135deg, #f39c12, #e67e22);
+    cursor: pointer;
+  }
+  .volume-label { font-size: 10px; color: #5a3e1b; font-weight: bold; }
+
+  .toast {
+    position: fixed; top: 50%; left: 50%;
+    transform: translate(-50%, -50%);
+    background: linear-gradient(135deg, rgba(0,0,0,0.9), rgba(30,30,30,0.9));
+    color: white; padding: 15px 30px; border-radius: 35px;
+    font-size: 18px; font-weight: bold;
+    z-index: 100; opacity: 0; pointer-events: none;
+    transition: opacity 0.3s;
+    border: 2px solid rgba(255,215,0,0.5);
+    text-align: center;
+    white-space: pre-line;
+  }
+  .toast.show { opacity: 1; }
+
+  .achievement-popup {
+    position: fixed; top: 30%; left: 50%;
+    transform: translate(-50%, -50%) scale(0);
+    background: linear-gradient(135deg, #ffd700, #ffa000);
+    color: #5a3e1b;
+    padding: 20px 40px; border-radius: 20px;
+    font-size: 20px; font-weight: bold;
+    z-index: 101;
+    box-shadow: 0 10px 40px rgba(255,215,0,0.8);
+    border: 3px solid #fff;
+    transition: transform 0.5s;
+    text-align: center;
+  }
+  .achievement-popup.show {
+    transform: translate(-50%, -50%) scale(1);
+    animation: achievement-bounce 0.8s;
+  }
+  @keyframes achievement-bounce {
+    0%, 100% { transform: translate(-50%, -50%) scale(1); }
+    50% { transform: translate(-50%, -50%) scale(1.2); }
+  }
+
+  .sleep-overlay {
+    position: fixed;
+    top: 0; left: 0;
+    width: 100%; height: 100%;
+    background: rgba(0, 0, 30, 0.95);
+    z-index: 200;
+    display: none;
+    align-items: center;
+    justify-content: center;
+    flex-direction: column;
+    color: white;
+    font-size: 40px;
+    font-weight: bold;
+  }
+  .sleep-overlay.show {
+    display: flex;
+    animation: sleep-fade 0.5s;
+  }
+  @keyframes sleep-fade {
+    from { opacity: 0; }
+    to { opacity: 1; }
+  }
+  .sleep-text {
+    animation: sleep-pulse 2s infinite;
+  }
+  @keyframes sleep-pulse {
+    0%, 100% { transform: scale(1); opacity: 1; }
+    50% { transform: scale(1.1); opacity: 0.8; }
+  }
+  .sleep-zzz {
+    font-size: 60px;
+    animation: zzz-float 2s infinite;
+  }
+  @keyframes zzz-float {
+    0%, 100% { transform: translateY(0) rotate(-5deg); }
+    50% { transform: translateY(-20px) rotate(5deg); }
+  }
+</style>
+</head>
+<body>
+
+<canvas id="canvas3d"></canvas>
+
+<div class="ui-layer top-bar">
+  <div class="title">🚜 农场大亨</div>
+  <div class="stat time-stat" id="timeStat">☀️ <span id="timeDisplay">06:00</span></div>
+  <div class="stat level-stat">⭐ Lv.<span id="level">1</span></div>
+  <div class="stat">💰 <span id="coins">50</span></div>
+  <div class="stat">🌾 <span id="straw">0</span></div>
+  <div class="stat">🟡 <span id="hay">0</span></div>
+  <div class="stat">🌽 <span id="corn">0</span></div>
+  <div class="stat">🥕 <span id="carrot">0</span></div>
+  <div class="stat">🍅 <span id="tomato">0</span></div>
+  <div class="stat">🎃 <span id="pumpkin">0</span></div>
+  <div class="stat">🌻 <span id="sunflower">0</span></div>
+  <div class="stat">👷 <span id="workers">0</span></div>
+  <div class="stat">👶 <span id="babies">0</span></div>
+  <div class="stat">🔪 Lv.<span id="bladeLevel">1</span></div>
+  <div class="stat pressure-stat" id="pressureStat">⚠️ <span id="pressure">0</span>%</div>
+</div>
+
+<div class="ui-layer mode-indicator" id="modeIndicator">🚜 驾驶模式</div>
+
+<div class="ui-layer hint">
+  <b>操作:</b> WASD移动, F上下车, 空格操作<br>
+  <span class="new">🆕 昼夜循环:</span> 一天=5分钟<br>
+  <span class="new">🆕 睡觉系统:</span> 按Z或点🌙睡觉<br>
+  <span class="new">🆕 动态天空:</span> 日出日落<br>
+  <span class="new">🆕 星星月亮:</span> 夜晚出现<br>
+  <span class="warning">⚠️ 晚上22点后强制睡觉!</span>
+</div>
+
+<div class="ui-layer panel shop-panel">
+  <h3>🏪 商店</h3>
+  <div class="shop-item">
+    <div><div>🌱 速效肥料</div><div style="font-size:9px;color:#666;">瞬间成熟</div></div>
+    <button class="shop-btn" onclick="buyItem('fertilizer', 20)">20💰</button>
+  </div>
+  <div class="shop-item">
+    <div><div>👷 雇佣工人</div><div style="font-size:9px;color:#666;">自动加工(最多5人)</div></div>
+    <button class="shop-btn" onclick="hireWorker()">500💰</button>
+  </div>
+  <div class="shop-item">
+    <div><div>⚙️ 引擎升级</div><div style="font-size:9px;color:#666;">速度+50%</div></div>
+    <button class="shop-btn" id="btnUpgradeSpeed" onclick="buyItem('speed', 100)">100💰</button>
+  </div>
+  <div class="shop-item">
+    <div><div>🔪 升级收割刀</div><div style="font-size:9px;color:#666;" id="bladeDesc">1刀</div></div>
+    <button class="shop-btn" id="btnUpgradeBlade" onclick="buyBlade()"><span id="bladeCost">100</span>💰</button>
+  </div>
+  <div class="shop-item">
+    <div><div>🤖 自动收割</div><div style="font-size:9px;color:#666;">自动收割</div></div>
+    <button class="shop-btn" id="btnAutoHarvest" onclick="buyItem('autoHarvest', 500)">500💰</button>
+  </div>
+  <div class="shop-item">
+    <div><div>🤖 自动喂食</div><div style="font-size:9px;color:#666;">自动喂养</div></div>
+    <button class="shop-btn" id="btnAutoFeed" onclick="buyItem('autoFeed', 800)">800💰</button>
+  </div>
+  <div class="shop-item">
+    <div><div>🚂 小火车</div><div style="font-size:9px;color:#666;">自动卖产品</div></div>
+    <button class="shop-btn" id="btnTrain" onclick="buyItem('train', 2000)">2000💰</button>
+  </div>
+  <div class="shop-item">
+    <div><div>🚜 扩建农田</div><div style="font-size:9px;color:#666;">+125块</div></div>
+    <button class="shop-btn" onclick="buyItem('expandFarm', 1000)">1000💰</button>
+  </div>
+  <div class="shop-item">
+    <div><div>💊 减压药水</div><div style="font-size:9px;color:#666;">压力-30%</div></div>
+    <button class="shop-btn" onclick="buyItem('stressRelief', 200)">200💰</button>
+  </div>
+  <div class="shop-item">
+    <div><div>🛡️ 护盾</div><div style="font-size:9px;color:#666;">防狼30秒</div></div>
+    <button class="shop-btn" onclick="buyItem('shield', 300)">300💰</button>
+  </div>
+</div>
+
+<div class="ui-layer panel warehouse-panel">
+  <h3>📦 仓库</h3>
+  <div id="productList"></div>
+  <button class="sell-all-btn" onclick="sellAll()">💰 一键出售</button>
+</div>
+
+<div class="ui-layer panel achievements-panel">
+  <h3>🏆 成就</h3>
+  <div id="achievementList"></div>
+</div>
+
+<div class="ui-layer events-panel" id="eventsPanel"></div>
+
+<div class="ui-layer quick-actions">
+  <button class="quick-btn" onclick="processAllStraw()">⚙️ 加工稻草</button>
+  <button class="quick-btn green" onclick="feedAllAnimals()">🍽️ 一键喂养</button>
+  <button class="quick-btn pink" onclick="checkLoveStatus()">❤️ 状态</button>
+  <button class="quick-btn red" onclick="emergencyFeed()">🚨 紧急喂食</button>
+  <button class="quick-btn gold" onclick="triggerRandomEvent()">🎲 随机事件</button>
+  <button class="quick-btn night" onclick="goToSleep()">🌙 睡觉</button>
+  <button class="quick-btn blue" onclick="toggleMode()">🚶 上下车</button>
+</div>
+
+<div class="ui-layer music-control">
+  <button class="music-btn" id="musicToggle" onclick="toggleMusic()">🎵</button>
+  <input type="range" min="0" max="100" value="50" class="volume-slider" id="volumeSlider" oninput="changeVolume(this.value)">
+  <span class="volume-label" id="volumeLabel">50%</span>
+</div>
+
+<div class="toast" id="toast"></div>
+<div class="achievement-popup" id="achievementPopup"></div>
+
+<div class="sleep-overlay" id="sleepOverlay">
+  <div class="sleep-zzz">💤</div>
+  <div class="sleep-text">正在睡觉...</div>
+  <div style="font-size: 20px; margin-top: 20px;">时间快进到早上 6:00</div>
+</div>
+
+<script type="importmap">
+  {
+    "imports": {
+      "three": "https://unpkg.com/three@0.160.0/build/three.module.js"
+    }
+  }
+</script>
+
+<script type="module">
+import * as THREE from 'three';
+
+// ============ 音频系统 ============
+class FarmMusic {
+  constructor() {
+    this.audioContext = null;
+    this.masterGain = null;
+    this.isPlaying = false;
+    this.volume = 0.5;
+    this.currentNote = 0;
+    this.tempo = 120;
+    this.beatTime = 60 / this.tempo;
+    this.melody = [
+      { note: 'C4', duration: 0.5 }, { note: 'E4', duration: 0.5 },
+      { note: 'G4', duration: 0.5 }, { note: 'A4', duration: 0.5 },
+      { note: 'G4', duration: 1 }, { note: 'E4', duration: 0.5 },
+      { note: 'C4', duration: 0.5 }, { note: 'D4', duration: 1 },
+      { note: 'E4', duration: 0.5 }, { note: 'G4', duration: 0.5 },
+      { note: 'A4', duration: 0.5 }, { note: 'C5', duration: 0.5 },
+      { note: 'A4', duration: 1 }, { note: 'G4', duration: 0.5 },
+      { note: 'E4', duration: 0.5 }, { note: 'D4', duration: 1 }
+    ];
+    this.chords = [['C3','E3','G3'], ['F3','A3','C4'], ['G3','B3','D4'], ['C3','E3','G3']];
+    this.noteFrequencies = {
+      'C3': 130.81, 'D3': 146.83, 'E3': 164.81, 'F3': 174.61, 'G3': 196.00, 'A3': 220.00, 'B3': 246.94,
+      'C4': 261.63, 'D4': 293.66, 'E4': 329.63, 'F4': 349.23, 'G4': 392.00, 'A4': 440.00, 'B4': 493.88, 'C5': 523.25
+    };
+  }
+  init() {
+    if (this.audioContext) return;
+    this.audioContext = new (window.AudioContext || window.webkitAudioContext)();
+    this.masterGain = this.audioContext.createGain();
+    this.masterGain.gain.value = this.volume;
+    this.masterGain.connect(this.audioContext.destination);
+  }
+  playNote(frequency, duration, type = 'sine', startTime = 0) {
+    if (!this.audioContext) return;
+    const oscillator = this.audioContext.createOscillator();
+    const gainNode = this.audioContext.createGain();
+    oscillator.type = type;
+    oscillator.frequency.value = frequency;
+    gainNode.gain.setValueAtTime(0, startTime);
+    gainNode.gain.linearRampToValueAtTime(0.3, startTime + 0.01);
+    gainNode.gain.exponentialRampToValueAtTime(0.01, startTime + duration);
+    oscillator.connect(gainNode);
+    gainNode.connect(this.masterGain);
+    oscillator.start(startTime);
+    oscillator.stop(startTime + duration);
+  }
+  playMelody() {
+    if (!this.isPlaying || !this.audioContext) return;
+    const now = this.audioContext.currentTime;
+    const note = this.melody[this.currentNote];
+    const freq = this.noteFrequencies[note.note];
+    this.playNote(freq, note.duration * this.beatTime, 'triangle', now);
+    const chordIndex = Math.floor(this.currentNote / 4) % this.chords.length;
+    this.chords[chordIndex].forEach(noteName => {
+      this.playNote(this.noteFrequencies[noteName], note.duration * this.beatTime, 'sine', now);
+    });
+    if (this.currentNote % 2 === 0) this.playKick(now);
+    if (this.currentNote % 4 === 2) this.playSnare(now);
+    this.currentNote = (this.currentNote + 1) % this.melody.length;
+    setTimeout(() => this.playMelody(), note.duration * this.beatTime * 1000);
+  }
+  playKick(time) {
+    const oscillator = this.audioContext.createOscillator();
+    const gainNode = this.audioContext.createGain();
+    oscillator.type = 'sine';
+    oscillator.frequency.setValueAtTime(150, time);
+    oscillator.frequency.exponentialRampToValueAtTime(0.01, time + 0.5);
+    gainNode.gain.setValueAtTime(0.5, time);
+    gainNode.gain.exponentialRampToValueAtTime(0.01, time + 0.1);
+    oscillator.connect(gainNode); gainNode.connect(this.masterGain);
+    oscillator.start(time); oscillator.stop(time + 0.1);
+  }
+  playSnare(time) {
+    const bufferSize = this.audioContext.sampleRate * 0.1;
+    const buffer = this.audioContext.createBuffer(1, bufferSize, this.audioContext.sampleRate);
+    const data = buffer.getChannelData(0);
+    for (let i = 0; i < bufferSize; i++) data[i] = Math.random() * 2 - 1;
+    const noise = this.audioContext.createBufferSource();
+    noise.buffer = buffer;
+    const gainNode = this.audioContext.createGain();
+    gainNode.gain.setValueAtTime(0.3, time);
+    gainNode.gain.exponentialRampToValueAtTime(0.01, time + 0.1);
+    const filter = this.audioContext.createBiquadFilter();
+    filter.type = 'highpass'; filter.frequency.value = 1000;
+    noise.connect(filter); filter.connect(gainNode); gainNode.connect(this.masterGain);
+    noise.start(time); noise.stop(time + 0.1);
+  }
+  playSoundEffect(type) {
+    if (!this.audioContext) return;
+    const now = this.audioContext.currentTime;
+    if (type === 'harvest') {
+      this.playNote(523.25, 0.1, 'square', now);
+      this.playNote(659.25, 0.1, 'square', now + 0.05);
+      this.playNote(783.99, 0.1, 'square', now + 0.1);
+    } else if (type === 'feed') {
+      this.playNote(440, 0.15, 'triangle', now);
+      this.playNote(554.37, 0.15, 'triangle', now + 0.1);
+    } else if (type === 'buy') {
+      this.playNote(783.99, 0.1, 'sine', now);
+      this.playNote(987.77, 0.1, 'sine', now + 0.05);
+      this.playNote(1174.66, 0.1, 'sine', now + 0.1);
+    } else if (type === 'sell') {
+      this.playNote(1174.66, 0.1, 'sine', now);
+      this.playNote(987.77, 0.1, 'sine', now + 0.05);
+      this.playNote(783.99, 0.1, 'sine', now + 0.1);
+    } else if (type === 'alert') {
+      this.playNote(880, 0.2, 'sawtooth', now);
+      this.playNote(660, 0.2, 'sawtooth', now + 0.2);
+    } else if (type === 'achievement') {
+      this.playNote(523.25, 0.15, 'sine', now);
+      this.playNote(659.25, 0.15, 'sine', now + 0.1);
+      this.playNote(783.99, 0.15, 'sine', now + 0.2);
+      this.playNote(1046.50, 0.3, 'sine', now + 0.3);
+    } else if (type === 'train') {
+      this.playNote(440, 0.2, 'square', now);
+      this.playNote(554.37, 0.2, 'square', now + 0.15);
+      this.playNote(659.25, 0.3, 'square', now + 0.3);
+    } else if (type === 'wolf') {
+      this.playNote(220, 0.3, 'sawtooth', now);
+      this.playNote(185, 0.3, 'sawtooth', now + 0.3);
+      this.playNote(146.83, 0.5, 'sawtooth', now + 0.6);
+    } else if (type === 'sleep') {
+      this.playNote(523.25, 0.3, 'sine', now);
+      this.playNote(440, 0.3, 'sine', now + 0.2);
+      this.playNote(349.23, 0.3, 'sine', now + 0.4);
+      this.playNote(261.63, 0.5, 'sine', now + 0.6);
+    } else if (type === 'wake') {
+      this.playNote(261.63, 0.2, 'triangle', now);
+      this.playNote(329.63, 0.2, 'triangle', now + 0.15);
+      this.playNote(392.00, 0.2, 'triangle', now + 0.3);
+      this.playNote(523.25, 0.3, 'triangle', now + 0.45);
+    }
+  }
+  start() {
+    this.init();
+    if (this.audioContext.state === 'suspended') this.audioContext.resume();
+    this.isPlaying = true;
+    this.playMelody();
+  }
+  stop() { this.isPlaying = false; }
+  setVolume(value) {
+    this.volume = value / 100;
+    if (this.masterGain) this.masterGain.gain.value = this.volume;
+  }
+}
+
+const music = new FarmMusic();
+
+// ============ 全局变量 ============
+let canvas, scene, camera, renderer;
+let harvester, farmer;
+let sunLight, ambientLight;
+let pondMesh = null;
+let pondWaves = [];
+let trainMesh = null;
+let trainProgress = 0;
+let trainActive = false;
+let wolves = [];
+let shieldActive = false;
+let shieldTimer = 0;
+let stars = [];
+let moon = null;
+
+const FARM_START_X = -45, FARM_START_Z = -18;
+const PLOT_SIZE = 1.3;
+let currentFarmCols = 25;
+let currentFarmRows = 28;
+
+// 昼夜系统：一天 = 5分钟 = 300秒
+const DAY_DURATION = 300;
+const TIME_SCALE = (24 * 60) / DAY_DURATION;
+
+let state = {
+  coins: 50,
+  totalCoinsEarned: 0,
+  straw: 0,
+  inventory: { hay: 0, corn: 0, carrot: 0, tomato: 0, pumpkin: 0, sunflower: 0 },
+  products: { 
+    milk: 0, egg: 0, wool: 0, truffle: 0, goatmilk: 0, 
+    rabbit: 0, horseshoe: 0, duckEgg: 0, alpacaWool: 0, feather: 0 
+  },
+  totalProductsSold: 0,
+  plots: [],
+  mode: 'driving',
+  harvesterPos: { x: 0, z: 8, angle: -Math.PI/2, speed: 0, maxSpeed: 10 },
+  farmerPos: { x: 0, z: 8, angle: 0 },
+  machineState: 'idle',
+  machineProgress: 0,
+  animals: [],
+  workers: 0,
+  workerTimer: 0,
+  workerMeshes: [],
+  upgrades: { speedBought: false, autoHarvest: false, autoFeed: false, train: false },
+  bladeLevel: 1,
+  maxBladeLevel: 5,
+  bladeMeshes: [],
+  autoHarvestTimer: 0,
+  autoFeedTimer: 0,
+  pressure: 0,
+  pressureTimer: 0,
+  gameTime: 6 * 60,
+  alertCooldown: 0,
+  level: 1,
+  levelXP: 0,
+  eventTimer: 60,
+  activeEvents: [],
+  achievements: {},
+  isSleeping: false,
+  sleepTimer: 0,
+  dayCount: 1
+};
+
+const keys = {};
+const mouse = new THREE.Vector2();
+let toastTimer;
+
+const ANIMAL_CONFIG = {
+  cow: { item: 'hay', amount: 2, name: '干草', product: 'milk', gestationTime: 20, babyScale: 0.5 },
+  sheep: { item: 'hay', amount: 2, name: '干草', product: 'wool', gestationTime: 15, babyScale: 0.5 },
+  goat: { item: 'hay', amount: 2, name: '干草', product: 'goatmilk', gestationTime: 15, babyScale: 0.5 },
+  chicken: { item: 'corn', amount: 1, name: '玉米', product: 'egg', gestationTime: 10, babyScale: 0.4 },
+  duck: { item: 'corn', amount: 1, name: '玉米', product: 'duckEgg', gestationTime: 10, babyScale: 0.4 },
+  pig: { item: 'carrot', amount: 2, name: '胡萝卜', product: 'truffle', gestationTime: 18, babyScale: 0.5 },
+  rabbit: { item: 'carrot', amount: 1, name: '胡萝卜', product: 'rabbit', gestationTime: 8, babyScale: 0.4 },
+  horse: { item: 'tomato', amount: 2, name: '番茄', product: 'horseshoe', gestationTime: 25, babyScale: 0.6 },
+  alpaca: { item: 'sunflower', amount: 2, name: '向日葵', product: 'alpacaWool', gestationTime: 22, babyScale: 0.5 },
+  peacock: { item: 'pumpkin', amount: 2, name: '南瓜', product: 'feather', gestationTime: 28, babyScale: 0.5 }
+};
+
+const PRODUCT_INFO = {
+  milk: { name: '牛奶', icon: '🥛', price: 5 },
+  egg: { name: '鸡蛋', icon: '🥚', price: 3 },
+  wool: { name: '羊毛', icon: '🧶', price: 4 },
+  truffle: { name: '松露', icon: '🍄', price: 10 },
+  goatmilk: { name: '羊奶', icon: '🥛', price: 6 },
+  rabbit: { name: '兔毛', icon: '🐇', price: 8 },
+  horseshoe: { name: '马蹄铁', icon: '🧲', price: 12 },
+  duckEgg: { name: '鸭蛋', icon: '🥚', price: 4 },
+  alpacaWool: { name: '羊驼毛', icon: '🦙', price: 15 },
+  feather: { name: '孔雀羽', icon: '🦚', price: 20 }
+};
+
+const ACHIEVEMENTS = [
+  { id: 'first_harvest', name: '初次收获', desc: '收割第一块农田', icon: '🌾', reward: 50 },
+  { id: 'coins_1000', name: '小富翁', desc: '累计赚取1000金币', icon: '💰', reward: 100 },
+  { id: 'coins_10000', name: '大富翁', desc: '累计赚取10000金币', icon: '💎', reward: 500 },
+  { id: 'animals_50', name: '动物爱好者', desc: '拥有50只动物', icon: '🐾', reward: 200 },
+  { id: 'animals_100', name: '动物园长', desc: '拥有100只动物', icon: '🎪', reward: 1000 },
+  { id: 'products_100', name: '销售达人', desc: '卖出100个产品', icon: '📦', reward: 300 },
+  { id: 'level_5', name: '资深农夫', desc: '达到5级', icon: '⭐', reward: 500 },
+  { id: 'level_10', name: '传奇农夫', desc: '达到10级', icon: '👑', reward: 2000 },
+  { id: 'blade_max', name: '收割大师', desc: '收割刀满级', icon: '🔪', reward: 1000 },
+  { id: 'survived_wolf', name: '狼群幸存者', desc: '成功抵御狼群', icon: '🐺', reward: 300 },
+  { id: 'day_3', name: '三天三夜', desc: '存活3天', icon: '📅', reward: 200 },
+  { id: 'day_7', name: '一周农夫', desc: '存活7天', icon: '🗓️', reward: 500 }
+];
+
+const BLADE_UPGRADE_COSTS = [100, 300, 600, 1000];
+
+function getBladeUpgradeCost() {
+  if (state.bladeLevel >= state.maxBladeLevel) return 9999;
+  return BLADE_UPGRADE_COSTS[state.bladeLevel - 1];
+}
+
+function getHungerMultiplier() {
+  return 1 + (state.pressure / 100) * 2;
+}
+
+function getLevelRequirement(level) {
+  return Math.floor(100 * Math.pow(1.5, level - 1));
+}
+
+function addXP(amount) {
+  state.levelXP += amount;
+  const required = getLevelRequirement(state.level);
+  while (state.levelXP >= required) {
+    state.levelXP -= required;
+    state.level += 1;
+    showToast(`⭐ 升级！现在是 Lv.${state.level}！`);
+    music.playSoundEffect('achievement');
+    checkAchievements();
+  }
+}
+
+function unlockAchievement(id) {
+  if (state.achievements[id]) return;
+  const achievement = ACHIEVEMENTS.find(a => a.id === id);
+  if (!achievement) return;
+  state.achievements[id] = true;
+  state.coins += achievement.reward;
+  state.totalCoinsEarned += achievement.reward;
+  showAchievementPopup(achievement);
+  music.playSoundEffect('achievement');
+  updateAchievementList();
+  updateUI();
+}
+
+function checkAchievements() {
+  if (state.totalCoinsEarned >= 1000) unlockAchievement('coins_1000');
+  if (state.totalCoinsEarned >= 10000) unlockAchievement('coins_10000');
+  if (state.animals.length >= 50) unlockAchievement('animals_50');
+  if (state.animals.length >= 100) unlockAchievement('animals_100');
+  if (state.totalProductsSold >= 100) unlockAchievement('products_100');
+  if (state.level >= 5) unlockAchievement('level_5');
+  if (state.level >= 10) unlockAchievement('level_10');
+  if (state.bladeLevel >= state.maxBladeLevel) unlockAchievement('blade_max');
+  if (state.dayCount >= 3) unlockAchievement('day_3');
+  if (state.dayCount >= 7) unlockAchievement('day_7');
+}
+
+function showAchievementPopup(achievement) {
+  const popup = document.getElementById('achievementPopup');
+  popup.innerHTML = `🏆 成就解锁！<br>${achievement.icon} ${achievement.name}<br><span style="font-size:14px;">${achievement.desc}</span><br><span style="font-size:16px;">奖励：+${achievement.reward}💰</span>`;
+  popup.classList.add('show');
+  setTimeout(() => popup.classList.remove('show'), 3000);
+}
+
+function updateAchievementList() {
+  const list = document.getElementById('achievementList');
+  if (!list) return;
+  list.innerHTML = '';
+  ACHIEVEMENTS.forEach(a => {
+    const unlocked = state.achievements[a.id];
+    const div = document.createElement('div');
+    div.className = 'achievement-item ' + (unlocked ? 'unlocked' : 'locked');
+    div.innerHTML = `<span>${a.icon} ${a.name}</span><span>${unlocked ? '✅' : '🔒'}</span>`;
+    div.title = a.desc + ' (奖励：' + a.reward + '💰)';
+    list.appendChild(div);
+  });
+}
+
+// ============ 昼夜系统 ============
+function isDaytime() {
+  const hour = Math.floor(state.gameTime / 60);
+  return hour >= 6 && hour < 20;
+}
+
+function isNight() {
+  const hour = Math.floor(state.gameTime / 60);
+  return hour >= 20 || hour < 6;
+}
+
+function isDusk() {
+  const hour = Math.floor(state.gameTime / 60);
+  return hour >= 18 && hour < 20;
+}
+
+function isDawn() {
+  const hour = Math.floor(state.gameTime / 60);
+  return hour >= 5 && hour < 7;
+}
+
+function updateTimeOfDay(dt) {
+  if (state.isSleeping) return;
+  
+  state.gameTime += dt * TIME_SCALE;
+  if (state.gameTime >= 24 * 60) {
+    state.gameTime -= 24 * 60;
+    state.dayCount += 1;
+    showToast(`🌅 新的一天开始了！\n第 ${state.dayCount} 天`);
+    music.playSoundEffect('wake');
+    checkAchievements();
+  }
+  
+  const hour = Math.floor(state.gameTime / 60);
+  if (hour >= 22 && !state.isSleeping) {
+    goToSleep();
+  }
+  
+  updateSkyColor();
+  updateLighting();
+  updateStarsAndMoon();
+  updateTimeDisplay();
+}
+
+function updateSkyColor() {
+  const hour = state.gameTime / 60;
+  let skyColor = new THREE.Color();
+  
+  if (hour >= 6 && hour < 8) {
+    const t = (hour - 6) / 2;
+    skyColor.setRGB(0.3 + t * 0.2, 0.3 + t * 0.5, 0.5 + t * 0.3);
+  } else if (hour >= 8 && hour < 17) {
+    skyColor.set(0x87CEEB);
+  } else if (hour >= 17 && hour < 19) {
+    const t = (hour - 17) / 2;
+    skyColor.setRGB(1.0 - t * 0.5, 0.5 - t * 0.3, 0.3 - t * 0.2);
+  } else if (hour >= 19 && hour < 21) {
+    const t = (hour - 19) / 2;
+    skyColor.setRGB(0.1 - t * 0.05, 0.1 - t * 0.05, 0.3 - t * 0.1);
+  } else {
+    skyColor.set(0x0a0a2e);
+  }
+  
+  scene.background = skyColor;
+  if (scene.fog) scene.fog.color = skyColor;
+}
+
+function updateLighting() {
+  const hour = state.gameTime / 60;
+  
+  if (hour >= 6 && hour < 20) {
+    const t = Math.sin((hour - 6) / 14 * Math.PI);
+    sunLight.intensity = 0.8 + t * 0.4;
+    ambientLight.intensity = 0.5 + t * 0.2;
+    
+    const sunAngle = (hour - 6) / 14 * Math.PI;
+    sunLight.position.set(
+      Math.cos(sunAngle) * 60,
+      Math.sin(sunAngle) * 60 + 20,
+      30
+    );
+  } else {
+    sunLight.intensity = 0.1;
+    ambientLight.intensity = 0.15;
+    sunLight.position.set(0, 20, 30);
+  }
+}
+
+function updateStarsAndMoon() {
+  const hour = state.gameTime / 60;
+  const isNightTime = hour >= 20 || hour < 6;
+  
+  stars.forEach(star => {
+    star.visible = isNightTime;
+    if (isNightTime) {
+      star.material.opacity = 0.5 + Math.sin(performance.now() * 0.001 + star.position.x) * 0.3;
+    }
+  });
+  
+  if (moon) {
+    moon.visible = isNightTime;
+    if (isNightTime) {
+      const moonAngle = (hour >= 20 ? hour - 20 : hour + 4) / 10 * Math.PI;
+      moon.position.set(
+        Math.cos(moonAngle) * 80,
+        Math.sin(moonAngle) * 40 + 40,
+        -50
+      );
+    }
+  }
+}
+
+function updateTimeDisplay() {
+  const hours = Math.floor(state.gameTime / 60);
+  const minutes = Math.floor(state.gameTime % 60);
+  const timeStr = String(hours).padStart(2, '0') + ':' + String(minutes).padStart(2, '0');
+  
+  const timeDisplay = document.getElementById('timeDisplay');
+  if (timeDisplay) timeDisplay.textContent = timeStr;
+  
+  const timeStat = document.getElementById('timeStat');
+  if (timeStat) {
+    if (isDaytime()) {
+      timeStat.innerHTML = `☀️ <span id="timeDisplay">${timeStr}</span>`;
+    } else if (isDusk()) {
+      timeStat.innerHTML = `🌅 <span id="timeDisplay">${timeStr}</span>`;
+    } else {
+      timeStat.innerHTML = `🌙 <span id="timeDisplay">${timeStr}</span>`;
+    }
+  }
+}
+
+function createStars() {
+  const starMat = new THREE.MeshBasicMaterial({
+    color: 0xffffff,
+    transparent: true,
+    opacity: 0.8
+  });
+  
+  for (let i = 0; i < 100; i++) {
+    const star = new THREE.Mesh(
+      new THREE.SphereGeometry(0.2 + Math.random() * 0.3, 6, 6),
+      starMat.clone()
+    );
+    star.position.set(
+      (Math.random() - 0.5) * 200,
+      50 + Math.random() * 50,
+      (Math.random() - 0.5) * 200
+    );
+    star.visible = false;
+    scene.add(star);
+    stars.push(star);
+  }
+}
+
+function createMoon() {
+  const moonMat = new THREE.MeshStandardMaterial({
+    color: 0xffffe0,
+    emissive: 0xffffaa,
+    emissiveIntensity: 0.5,
+    roughness: 0.8
+  });
+  moon = new THREE.Mesh(
+    new THREE.SphereGeometry(5, 16, 16),
+    moonMat
+  );
+  moon.position.set(80, 60, -50);
+  moon.visible = false;
+  scene.add(moon);
+}
+
+// ============ 睡觉系统 ============
+function goToSleep() {
+  if (state.isSleeping) return;
+  
+  state.isSleeping = true;
+  state.sleepTimer = 3;
+  
+  const overlay = document.getElementById('sleepOverlay');
+  if (overlay) overlay.classList.add('show');
+  
+  music.playSoundEffect('sleep');
+  showToast('🌙 晚安！正在睡觉...');
+  
+  setTimeout(() => {
+    state.gameTime = 6 * 60;
+    
+    state.animals.forEach(a => {
+      if (!a.isBaby) {
+        a.hunger = Math.min(100, a.hunger + 50);
+      }
+    });
+    
+    state.pressure = Math.max(0, state.pressure - 20);
+    
+    state.isSleeping = false;
+    if (overlay) overlay.classList.remove('show');
+    
+    music.playSoundEffect('wake');
+    showToast(`🌅 早上好！新的一天开始了！\n压力-20，动物饱食度+50`);
+    
+    updateUI();
+  }, 3000);
+}
+
+// ============ 随机事件系统 ============
+const RANDOM_EVENTS = [
+  {
+    id: 'wolf_attack',
+    name: '🐺 狼群来袭！',
+    desc: '狼群闯入农场！',
+    duration: 15,
+    type: 'danger',
+    onStart: () => {
+      music.playSoundEffect('wolf');
+      if (!shieldActive) {
+        state.pressure = Math.min(100, state.pressure + 20);
+        state.animals.forEach(a => {
+          if (!a.isBaby) a.hunger = Math.max(0, a.hunger - 30);
+        });
+        showToast('🐺 狼群袭击！\n压力+20，动物饥饿-30！');
+      } else {
+        showToast('🛡️ 护盾生效！狼群被击退！');
+        unlockAchievement('survived_wolf');
+      }
+      spawnWolves();
+    },
+    onEnd: () => { removeWolves(); }
+  },
+  {
+    id: 'harvest_festival',
+    name: '🎉 丰收节！',
+    desc: '作物生长速度翻倍！',
+    duration: 30,
+    type: 'good',
+    onStart: () => {
+      showToast('🎉 丰收节开始！\n作物生长速度x2持续30秒！');
+      music.playSoundEffect('achievement');
+    },
+    onEnd: () => { showToast('🎉 丰收节结束'); }
+  },
+  {
+    id: 'windfall',
+    name: '💰 意外之财！',
+    desc: '天上掉下金币！',
+    duration: 0,
+    type: 'good',
+    onStart: () => {
+      const amount = 100 + Math.floor(Math.random() * 200);
+      state.coins += amount;
+      state.totalCoinsEarned += amount;
+      addXP(amount / 10);
+      showToast(`💰 意外之财！\n获得 ${amount} 金币！`);
+      music.playSoundEffect('buy');
+      checkAchievements();
+    },
+    onEnd: () => {}
+  },
+  {
+    id: 'baby_boom',
+    name: '🍼 生育高峰！',
+    desc: '所有怀孕动物加速生产！',
+    duration: 20,
+    type: 'good',
+    onStart: () => {
+      showToast('🍼 生育高峰！\n怀孕时间减半！');
+      state.animals.forEach(a => {
+        if (a.isPregnant) a.pregnancyTimer /= 2;
+      });
+    },
+    onEnd: () => {}
+  },
+  {
+    id: 'storm',
+    name: '⛈️ 暴风雨！',
+    desc: '作物生长暂停！',
+    duration: 20,
+    type: 'danger',
+    onStart: () => {
+      showToast('⛈️ 暴风雨来袭！\n作物生长暂停20秒！');
+      music.playSoundEffect('alert');
+    },
+    onEnd: () => { showToast('⛈️ 暴风雨结束'); }
+  }
+];
+
+function triggerRandomEvent() {
+  if (state.coins < 50) {
+    showToast('💰 需要50金币触发事件！');
+    return;
+  }
+  state.coins -= 50;
+  doRandomEvent();
+  updateUI();
+}
+
+function doRandomEvent() {
+  const event = RANDOM_EVENTS[Math.floor(Math.random() * RANDOM_EVENTS.length)];
+  event.onStart();
+  
+  if (event.duration > 0) {
+    state.activeEvents.push({
+      ...event,
+      remainingTime: event.duration
+    });
+  }
+  updateEventsPanel();
+}
+
+function updateEvents(dt) {
+  state.eventTimer -= dt;
+  if (state.eventTimer <= 0) {
+    doRandomEvent();
+    state.eventTimer = 90 + Math.random() * 60;
+  }
+  
+  state.activeEvents = state.activeEvents.filter(event => {
+    event.remainingTime -= dt;
+    if (event.remainingTime <= 0) {
+      event.onEnd();
+      return false;
+    }
+    return true;
+  });
+  
+  if (shieldActive) {
+    shieldTimer -= dt;
+    if (shieldTimer <= 0) {
+      shieldActive = false;
+      showToast('🛡️ 护盾效果消失');
+    }
+  }
+  
+  updateEventsPanel();
+}
+
+function isEventActive(id) {
+  return state.activeEvents.some(e => e.id === id);
+}
+
+function updateEventsPanel() {
+  const panel = document.getElementById('eventsPanel');
+  if (!panel) return;
+  panel.innerHTML = '';
+  state.activeEvents.forEach(event => {
+    const div = document.createElement('div');
+    div.className = 'event-item ' + (event.type === 'danger' ? 'danger' : event.type === 'good' ? 'good' : '');
+    div.innerHTML = `${event.name}<br><span style="font-size:10px;">${event.desc}</span><br>⏱️ ${Math.ceil(event.remainingTime)}秒`;
+    panel.appendChild(div);
+  });
+  if (shieldActive) {
+    const div = document.createElement('div');
+    div.className = 'event-item good';
+    div.innerHTML = `🛡️ 护盾生效中<br>⏱️ ${Math.ceil(shieldTimer)}秒`;
+    panel.appendChild(div);
+  }
+}
+
+function spawnWolves() {
+  for (let i = 0; i < 5; i++) {
+    const wolf = new THREE.Group();
+    const body = new THREE.Mesh(
+      new THREE.BoxGeometry(1.2, 0.6, 0.5),
+      new THREE.MeshStandardMaterial({ color: 0x555555 })
+    );
+    body.position.y = 0.5;
+    body.castShadow = true;
+    wolf.add(body);
+    const head = new THREE.Mesh(
+      new THREE.BoxGeometry(0.5, 0.4, 0.4),
+      new THREE.MeshStandardMaterial({ color: 0x444444 })
+    );
+    head.position.set(0.7, 0.7, 0);
+    wolf.add(head);
+    const eyeMat = new THREE.MeshStandardMaterial({ 
+      color: 0xff0000, 
+      emissive: 0xff0000, 
+      emissiveIntensity: 1 
+    });
+    const eye1 = new THREE.Mesh(new THREE.SphereGeometry(0.05, 6, 6), eyeMat);
+    eye1.position.set(0.95, 0.8, 0.15);
+    wolf.add(eye1);
+    const eye2 = new THREE.Mesh(new THREE.SphereGeometry(0.05, 6, 6), eyeMat);
+    eye2.position.set(0.95, 0.8, -0.15);
+    wolf.add(eye2);
+    for (let x of [-0.3, 0.3]) {
+      for (let z of [-0.2, 0.2]) {
+        const leg = new THREE.Mesh(
+          new THREE.CylinderGeometry(0.08, 0.08, 0.4, 6),
+          new THREE.MeshStandardMaterial({ color: 0x444444 })
+        );
+        leg.position.set(x, 0.2, z);
+        wolf.add(leg);
+      }
+    }
+    wolf.position.set(
+      (Math.random() - 0.5) * 60,
+      0,
+      (Math.random() - 0.5) * 60
+    );
+    wolf.userData = {
+      speed: 2 + Math.random() * 2,
+      targetX: (Math.random() - 0.5) * 40,
+      targetZ: (Math.random() - 0.5) * 40,
+      changeTimer: 2 + Math.random() * 2
+    };
+    scene.add(wolf);
+    wolves.push(wolf);
+  }
+}
+
+function removeWolves() {
+  wolves.forEach(w => scene.remove(w));
+  wolves = [];
+}
+
+function updateWolves(dt) {
+  wolves.forEach(wolf => {
+    wolf.userData.changeTimer -= dt;
+    if (wolf.userData.changeTimer <= 0) {
+      wolf.userData.targetX = (Math.random() - 0.5) * 60;
+      wolf.userData.targetZ = (Math.random() - 0.5) * 60;
+      wolf.userData.changeTimer = 2 + Math.random() * 3;
+    }
+    const dx = wolf.userData.targetX - wolf.position.x;
+    const dz = wolf.userData.targetZ - wolf.position.z;
+    const dist = Math.hypot(dx, dz);
+    if (dist > 0.5) {
+      wolf.position.x += (dx / dist) * wolf.userData.speed * dt;
+      wolf.position.z += (dz / dist) * wolf.userData.speed * dt;
+      wolf.rotation.y = Math.atan2(dx, dz);
+    }
+    wolf.position.y = Math.abs(Math.sin(performance.now() * 0.01)) * 0.1;
+  });
+}
+
+// ============ 初始化 ============
+function init() {
+  canvas = document.getElementById('canvas3d');
+  scene = new THREE.Scene();
+  scene.background = new THREE.Color(0x87CEEB);
+  scene.fog = new THREE.Fog(0x87CEEB, 80, 250);
+
+  camera = new THREE.PerspectiveCamera(55, window.innerWidth/window.innerHeight, 0.1, 400);
+  camera.position.set(0, 15, 25);
+  
+  renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
+  renderer.setSize(window.innerWidth, window.innerHeight);
+  renderer.shadowMap.enabled = true;
+  renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+  renderer.toneMapping = THREE.ACESFilmicToneMapping;
+  renderer.toneMappingExposure = 1.2;
+
+  setupLights();
+  createGround();
+  createStars();
+  createMoon();
+  createTrainTrack();
+  createFarm();
+  createMachineStation();
+  createAnimalZones();
+  createHarvester();
+  createFarmerModel();
+  createDecorations();
+  createTrain();
+
+  farmer.visible = false;
+
+  window.addEventListener('resize', onWindowResize);
+  window.addEventListener('keydown', onKeyDown);
+  window.addEventListener('keyup', onKeyUp);
+  canvas.addEventListener('mousedown', onMouseDown);
+  
+  window.addEventListener('click', () => {
+    if (!music.isPlaying) music.start();
+  }, { once: true });
+  
+  updateUI();
+  updateBladeUI();
+  updateProductList();
+  updateAchievementList();
+  animate();
+}
+
+function setupLights() {
+  ambientLight = new THREE.AmbientLight(0xffffff, 0.6);
+  scene.add(ambientLight);
+  const hemiLight = new THREE.HemisphereLight(0x87CEEB, 0x7CCD7C, 0.6);
+  scene.add(hemiLight);
+  sunLight = new THREE.DirectionalLight(0xfff4e6, 1.2);
+  sunLight.position.set(40, 80, 30);
+  sunLight.castShadow = true;
+  sunLight.shadow.mapSize.set(4096, 4096);
+  sunLight.shadow.camera.left = -80;
+  sunLight.shadow.camera.right = 80;
+  sunLight.shadow.camera.top = 80;
+  sunLight.shadow.camera.bottom = -80;
+  sunLight.shadow.camera.far = 250;
+  sunLight.shadow.bias = -0.0001;
+  scene.add(sunLight);
+}
+
+function createGround() {
+  const groundGeo = new THREE.PlaneGeometry(300, 300, 50, 50);
+  const vertices = groundGeo.attributes.position;
+  for (let i = 0; i < vertices.count; i++) {
+    const x = vertices.getX(i);
+    const y = vertices.getY(i);
+    const height = Math.sin(x * 0.05) * Math.cos(y * 0.05) * 0.3;
+    vertices.setZ(i, height);
+  }
+  groundGeo.computeVertexNormals();
+  const groundMat = new THREE.MeshStandardMaterial({ color: 0x7CCD7C, roughness: 0.9, metalness: 0.1 });
+  const ground = new THREE.Mesh(groundGeo, groundMat);
+  ground.rotation.x = -Math.PI/2;
+  ground.receiveShadow = true;
+  scene.add(ground);
+}
+
+function createTrainTrack() {
+  const trackMat = new THREE.MeshStandardMaterial({ color: 0x5d4037, roughness: 0.8 });
+  const railMat = new THREE.MeshStandardMaterial({ color: 0x888888, metalness: 0.9, roughness: 0.3 });
+  
+  const trackRadius = 55;
+  const segments = 60;
+  for (let i = 0; i < segments; i++) {
+    const angle = (i / segments) * Math.PI * 2;
+    const x = Math.cos(angle) * trackRadius;
+    const z = Math.sin(angle) * trackRadius;
+    
+    const sleeper = new THREE.Mesh(
+      new THREE.BoxGeometry(1.5, 0.1, 0.3),
+      trackMat
+    );
+    sleeper.position.set(x, 0.05, z);
+    sleeper.rotation.y = angle + Math.PI/2;
+    sleeper.receiveShadow = true;
+    scene.add(sleeper);
+  }
+  
+  for (let offset of [-0.4, 0.4]) {
+    const railGeo = new THREE.TorusGeometry(trackRadius, 0.05, 4, segments);
+    const rail = new THREE.Mesh(railGeo, railMat);
+    rail.rotation.x = Math.PI/2;
+    rail.position.y = 0.12;
+    const inner = new THREE.Group();
+    inner.add(rail);
+    inner.scale.set(1 + offset/trackRadius, 1, 1 + offset/trackRadius);
+    scene.add(inner);
+  }
+}
+
+function createTrain() {
+  trainMesh = new THREE.Group();
+  
+  const locomotive = new THREE.Group();
+  const locoBody = new THREE.Mesh(
+    new THREE.BoxGeometry(2.5, 1.2, 1.5),
+    new THREE.MeshStandardMaterial({ color: 0xc62828, metalness: 0.6, roughness: 0.4 })
+  );
+  locoBody.position.y = 1;
+  locoBody.castShadow = true;
+  locomotive.add(locoBody);
+  
+  const chimney = new THREE.Mesh(
+    new THREE.CylinderGeometry(0.2, 0.25, 0.8, 8),
+    new THREE.MeshStandardMaterial({ color: 0x212121, metalness: 0.8 })
+  );
+  chimney.position.set(0.8, 2, 0);
+  locomotive.add(chimney);
+  
+  const cab = new THREE.Mesh(
+    new THREE.BoxGeometry(1.2, 1.2, 1.5),
+    new THREE.MeshStandardMaterial({ color: 0x1565c0, metalness: 0.5 })
+  );
+  cab.position.set(-0.8, 1.8, 0);
+  cab.castShadow = true;
+  locomotive.add(cab);
+  
+  const headlight = new THREE.Mesh(
+    new THREE.SphereGeometry(0.15, 8, 8),
+    new THREE.MeshStandardMaterial({ 
+      color: 0xffffcc, 
+      emissive: 0xffffaa, 
+      emissiveIntensity: 1 
+    })
+  );
+  headlight.position.set(1.3, 1.2, 0);
+  locomotive.add(headlight);
+  
+  const wheelMat = new THREE.MeshStandardMaterial({ color: 0x212121, metalness: 0.8 });
+  for (let x of [-0.8, 0, 0.8]) {
+    for (let z of [-0.8, 0.8]) {
+      const wheel = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.35, 0.35, 0.15, 16),
+        wheelMat
+      );
+      wheel.rotation.x = Math.PI/2;
+      wheel.position.set(x, 0.4, z);
+      locomotive.add(wheel);
+    }
+  }
+  
+  trainMesh.add(locomotive);
+  
+  for (let i = 0; i < 3; i++) {
+    const car = new THREE.Group();
+    const carBody = new THREE.Mesh(
+      new THREE.BoxGeometry(2, 0.8, 1.3),
+      new THREE.MeshStandardMaterial({ 
+        color: [0x1976d2, 0x388e3c, 0xf57c00][i], 
+        metalness: 0.4 
+      })
+    );
+    carBody.position.y = 0.8;
+    carBody.castShadow = true;
+    car.add(carBody);
+    
+    for (let j = 0; j < 3; j++) {
+      const box = new THREE.Mesh(
+        new THREE.BoxGeometry(0.4, 0.4, 0.4),
+        new THREE.MeshStandardMaterial({ color: 0x8d6e63 })
+      );
+      box.position.set(-0.6 + j * 0.6, 1.4, 0);
+      car.add(box);
+    }
+    
+    for (let x of [-0.6, 0.6]) {
+      for (let z of [-0.7, 0.7]) {
+        const wheel = new THREE.Mesh(
+          new THREE.CylinderGeometry(0.25, 0.25, 0.1, 12),
+          wheelMat
+        );
+        wheel.rotation.x = Math.PI/2;
+        wheel.position.set(x, 0.3, z);
+        car.add(wheel);
+      }
+    }
+    
+    car.position.x = -(i + 1) * 2.8;
+    trainMesh.add(car);
+  }
+  
+  trainMesh.position.set(55, 0, 0);
+  trainMesh.visible = false;
+  scene.add(trainMesh);
+}
+
+function getCropType(colIndex) {
+  if (colIndex < 5) return 'wheat';
+  if (colIndex < 10) return 'corn';
+  if (colIndex < 15) return 'carrot';
+  if (colIndex < 20) return 'tomato';
+  if (colIndex < 23) return 'pumpkin';
+  return 'sunflower';
+}
+
+function createFarm() {
+  const plotMat = new THREE.MeshStandardMaterial({ color: 0x8b4513, roughness: 1.0, metalness: 0.0 });
+  const plotGeo = new THREE.BoxGeometry(PLOT_SIZE*0.95, 0.25, PLOT_SIZE*0.95);
+
+  for (let i = 0; i < currentFarmCols; i++) {
+    for (let j = 0; j < currentFarmRows; j++) {
+      const x = FARM_START_X + i * PLOT_SIZE;
+      const z = FARM_START_Z + j * PLOT_SIZE;
+      const plot = new THREE.Mesh(plotGeo, plotMat);
+      plot.position.set(x, 0.125, z);
+      plot.receiveShadow = true;
+      scene.add(plot);
+      const crop = createCropModel(getCropType(i));
+      crop.position.set(x, 0.25, z);
+      crop.visible = false;
+      scene.add(crop);
+      state.plots.push({
+        mesh: plot, cropMesh: crop, cropType: getCropType(i),
+        state: 'empty', progress: 0, x: x, z: z,
+        autoPlantTimer: Math.random() * 10
+      });
+    }
+  }
+}
+
+function createCropModel(type) {
+  const group = new THREE.Group();
+  if (type === 'wheat') {
+    const stalkMat = new THREE.MeshStandardMaterial({ color: 0xdaa520, roughness: 0.8 });
+    const topMat = new THREE.MeshStandardMaterial({ color: 0xffd700, roughness: 0.6 });
+    for (let k = 0; k < 4; k++) {
+      const stalk = new THREE.Mesh(new THREE.CylinderGeometry(0.025, 0.03, 0.9, 4), stalkMat);
+      stalk.position.set((Math.random()-0.5)*0.9, 0.45, (Math.random()-0.5)*0.9);
+      group.add(stalk);
+      const top = new THREE.Mesh(new THREE.ConeGeometry(0.06, 0.2, 4), topMat);
+      top.position.set(stalk.position.x, 0.9, stalk.position.z);
+      group.add(top);
+    }
+  } else if (type === 'corn') {
+    const stalkMat = new THREE.MeshStandardMaterial({ color: 0x228b22, roughness: 0.8 });
+    const cobMat = new THREE.MeshStandardMaterial({ color: 0xffd700, roughness: 0.6 });
+    for (let k = 0; k < 3; k++) {
+      const stalk = new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.04, 1.0, 6), stalkMat);
+      stalk.position.set((Math.random()-0.5)*0.8, 0.5, (Math.random()-0.5)*0.8);
+      group.add(stalk);
+      const cob = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.06, 0.3, 6), cobMat);
+      cob.position.set(stalk.position.x, 0.6, stalk.position.z);
+      cob.rotation.z = Math.PI/2;
+      group.add(cob);
+    }
+  } else if (type === 'carrot') {
+    const leafMat = new THREE.MeshStandardMaterial({ color: 0x228b22, roughness: 0.8 });
+    const rootMat = new THREE.MeshStandardMaterial({ color: 0xff8c00, roughness: 0.6 });
+    for (let k = 0; k < 3; k++) {
+      const leaf = new THREE.Mesh(new THREE.ConeGeometry(0.08, 0.3, 4), leafMat);
+      leaf.position.set((Math.random()-0.5)*0.6, 0.2, (Math.random()-0.5)*0.6);
+      group.add(leaf);
+      const root = new THREE.Mesh(new THREE.ConeGeometry(0.08, 0.4, 4), rootMat);
+      root.position.set(leaf.position.x, -0.1, leaf.position.z);
+      root.rotation.x = Math.PI;
+      group.add(root);
+    }
+  } else if (type === 'tomato') {
+    const leafMat = new THREE.MeshStandardMaterial({ color: 0x228b22, roughness: 0.8 });
+    const fruitMat = new THREE.MeshStandardMaterial({ color: 0xff4500, roughness: 0.4 });
+    for (let k = 0; k < 3; k++) {
+      const leaf = new THREE.Mesh(new THREE.SphereGeometry(0.15, 6, 6), leafMat);
+      leaf.position.set((Math.random()-0.5)*0.7, 0.15, (Math.random()-0.5)*0.7);
+      leaf.scale.y = 0.3;
+      group.add(leaf);
+      const fruit = new THREE.Mesh(new THREE.SphereGeometry(0.12, 8, 8), fruitMat);
+      fruit.position.set((Math.random()-0.5)*0.6, 0.25, (Math.random()-0.5)*0.6);
+      group.add(fruit);
+    }
+  } else if (type === 'pumpkin') {
+    const pumpkinMat = new THREE.MeshStandardMaterial({ 
+      color: 0xff7518, 
+      roughness: 0.6,
+      emissive: 0x331100,
+      emissiveIntensity: 0.1
+    });
+    const stemMat = new THREE.MeshStandardMaterial({ color: 0x228b22, roughness: 0.8 });
+    for (let k = 0; k < 2; k++) {
+      const pumpkin = new THREE.Mesh(
+        new THREE.SphereGeometry(0.25, 12, 12),
+        pumpkinMat
+      );
+      pumpkin.position.set((Math.random()-0.5)*0.6, 0.25, (Math.random()-0.5)*0.6);
+      pumpkin.scale.set(1, 0.8, 1);
+      group.add(pumpkin);
+      const stem = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.03, 0.04, 0.15, 6),
+        stemMat
+      );
+      stem.position.set(pumpkin.position.x, 0.45, pumpkin.position.z);
+      group.add(stem);
+    }
+  } else if (type === 'sunflower') {
+    const stemMat = new THREE.MeshStandardMaterial({ color: 0x228b22, roughness: 0.8 });
+    const petalMat = new THREE.MeshStandardMaterial({ 
+      color: 0xffd700, 
+      roughness: 0.5,
+      emissive: 0x332200,
+      emissiveIntensity: 0.2
+    });
+    const centerMat = new THREE.MeshStandardMaterial({ color: 0x5d4037, roughness: 0.8 });
+    for (let k = 0; k < 2; k++) {
+      const stem = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.04, 0.05, 1.2, 6),
+        stemMat
+      );
+      const x = (Math.random()-0.5)*0.6;
+      const z = (Math.random()-0.5)*0.6;
+      stem.position.set(x, 0.6, z);
+      group.add(stem);
+      
+      const center = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.15, 0.15, 0.08, 12),
+        centerMat
+      );
+      center.position.set(x, 1.2, z);
+      center.rotation.x = Math.PI/2;
+      group.add(center);
+      
+      for (let p = 0; p < 8; p++) {
+        const petal = new THREE.Mesh(
+          new THREE.SphereGeometry(0.08, 6, 6),
+          petalMat
+        );
+        const angle = (p / 8) * Math.PI * 2;
+        petal.position.set(
+          x + Math.cos(angle) * 0.2,
+          1.2,
+          z + Math.sin(angle) * 0.2
+        );
+        petal.scale.set(1, 0.3, 1);
+        group.add(petal);
+      }
+    }
+  }
+  return group;
+}
+
+function createMachineStation() {
+  const machineStation = new THREE.Group();
+  machineStation.position.set(0, 0, 0);
+  scene.add(machineStation);
+
+  const platform = new THREE.Mesh(new THREE.BoxGeometry(6, 0.4, 6), new THREE.MeshStandardMaterial({ color: 0x95a5a6, roughness: 0.7 }));
+  platform.position.set(0, 0.2, 0); platform.receiveShadow = true; machineStation.add(platform);
+
+  const machineBody = new THREE.Mesh(new THREE.BoxGeometry(2.8, 2.2, 2.2), new THREE.MeshStandardMaterial({ color: 0xc0392b, roughness: 0.4, metalness: 0.7 }));
+  machineBody.position.set(0, 1.5, 0); machineBody.castShadow = true; machineStation.add(machineBody);
+
+  const funnel = new THREE.Mesh(new THREE.CylinderGeometry(0.4, 0.8, 1.0, 12), new THREE.MeshStandardMaterial({ color: 0x7f8c8d, metalness: 0.8 }));
+  funnel.position.set(-0.6, 3.2, 0); funnel.castShadow = true; machineStation.add(funnel);
+
+  const bigGear = new THREE.Mesh(new THREE.TorusGeometry(0.8, 0.15, 12, 20), new THREE.MeshStandardMaterial({ color: 0xf39c12, metalness: 0.9 }));
+  bigGear.position.set(1.41, 1.5, 0); bigGear.rotation.y = Math.PI/2; bigGear.castShadow = true; machineStation.add(bigGear);
+  
+  state.machineStationMesh = machineStation;
+  state.bigGear = bigGear;
+}
+
+function createAnimalZones() {
+  const zones = [
+    { name: '奶牛区', type: 'cow', x1: 15, z1: -30, x2: 30, z2: -18, troughX: 14, troughZ: -24, count: 8 },
+    { name: '绵羊区', type: 'sheep', x1: 15, z1: -16, x2: 30, z2: -4, troughX: 14, troughZ: -10, count: 8 },
+    { name: '猪猪区', type: 'pig', x1: 15, z1: -2, x2: 30, z2: 10, troughX: 14, troughZ: 4, count: 8 },
+    { name: '鸡舍', type: 'chicken', x1: 34, z1: -28, x2: 46, z2: -14, troughX: 33, troughZ: -21, count: 12 },
+    { name: '山羊区', type: 'goat', x1: 34, z1: -12, x2: 46, z2: 0, troughX: 33, troughZ: -6, count: 8 },
+    { name: '兔窝', type: 'rabbit', x1: 34, z1: 2, x2: 46, z2: 14, troughX: 33, troughZ: 8, count: 12 },
+    { name: '马厩', type: 'horse', x1: 15, z1: 12, x2: 30, z2: 24, troughX: 14, troughZ: 18, count: 6 },
+    { name: '鸭塘', type: 'duck', x1: 34, z1: 16, x2: 48, z2: 28, troughX: 33, troughZ: 22, count: 12 },
+    { name: '羊驼园', type: 'alpaca', x1: -60, z1: -20, x2: -48, z2: -5, troughX: -47, troughZ: -12, count: 8 },
+    { name: '孔雀园', type: 'peacock', x1: -60, z1: 5, x2: -48, z2: 20, troughX: -47, troughZ: 12, count: 6 }
+  ];
+
+  const fenceMat = new THREE.MeshStandardMaterial({ color: 0x8b4513, roughness: 0.9 });
+  const fencePostMat = new THREE.MeshStandardMaterial({ color: 0x5a2d0c, roughness: 1.0 });
+  const troughMat = new THREE.MeshStandardMaterial({ color: 0x654321, roughness: 0.8 });
+
+  zones.forEach(zone => {
+    function addFence(x1, z1, x2, z2) {
+      const dx = x2 - x1, dz = z2 - z1;
+      const len = Math.sqrt(dx*dx + dz*dz);
+      const angle = Math.atan2(dx, dz);
+      for (let h of [0.5, 1.0]) {
+        const rail = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.12, len), fenceMat);
+        rail.position.set((x1+x2)/2, h, (z1+z2)/2);
+        rail.rotation.y = angle; rail.castShadow = true; scene.add(rail);
+      }
+      const posts = Math.max(2, Math.floor(len / 2) + 1);
+      for (let i = 0; i < posts; i++) {
+        const t = i / (posts - 1);
+        const post = new THREE.Mesh(new THREE.CylinderGeometry(0.12, 0.15, 1.4, 8), fencePostMat);
+        post.position.set(x1 + dx*t, 0.7, z1 + dz*t); post.castShadow = true; scene.add(post);
+      }
+    }
+    
+    addFence(zone.x1, zone.z1, zone.x2, zone.z1);
+    addFence(zone.x1, zone.z2, zone.x2, zone.z2);
+    addFence(zone.x2, zone.z1, zone.x2, zone.z2);
+    addFence(zone.x1, zone.z1, zone.x1, zone.z1 + 3);
+    addFence(zone.x1, zone.z2 - 3, zone.x1, zone.z2);
+
+    const trough = new THREE.Mesh(new THREE.BoxGeometry(1.5, 0.5, 2.5), troughMat);
+    trough.position.set(zone.troughX, 0.25, zone.troughZ);
+    trough.castShadow = true;
+    scene.add(trough);
+    zone.troughMesh = trough;
+
+    if (zone.type === 'duck') {
+      const pondGeo = new THREE.CircleGeometry(6.5, 64);
+      const pondMat = new THREE.MeshStandardMaterial({
+        color: 0x00bfff,
+        roughness: 0.05,
+        metalness: 0.6,
+        transparent: true,
+        opacity: 0.9,
+        emissive: 0x006699,
+        emissiveIntensity: 0.3
+      });
+      const pond = new THREE.Mesh(pondGeo, pondMat);
+      pond.rotation.x = -Math.PI/2;
+      pond.position.set((zone.x1 + zone.x2)/2, 0.08, (zone.z1 + zone.z2)/2);
+      pond.receiveShadow = true;
+      scene.add(pond);
+      pondMesh = pond;
+      
+      const pondGeo2 = new THREE.CircleGeometry(6, 64);
+      const pondMat2 = new THREE.MeshStandardMaterial({
+        color: 0x87ceeb,
+        roughness: 0.1,
+        metalness: 0.4,
+        transparent: true,
+        opacity: 0.7
+      });
+      const pond2 = new THREE.Mesh(pondGeo2, pondMat2);
+      pond2.rotation.x = -Math.PI/2;
+      pond2.position.set((zone.x1 + zone.x2)/2, 0.1, (zone.z1 + zone.z2)/2);
+      scene.add(pond2);
+      
+      for (let i = 0; i < 20; i++) {
+        const wave = new THREE.Mesh(
+          new THREE.PlaneGeometry(0.8, 0.8, 4, 4),
+          new THREE.MeshStandardMaterial({
+            color: 0xffffff,
+            transparent: true,
+            opacity: 0.4,
+            roughness: 0.2,
+            metalness: 0.8
+          })
+        );
+        const angle = Math.random() * Math.PI * 2;
+        const radius = Math.random() * 5;
+        wave.position.set(
+          pond.position.x + Math.cos(angle) * radius,
+          0.15,
+          pond.position.z + Math.sin(angle) * radius
+        );
+        wave.rotation.x = -Math.PI/2;
+        wave.userData = {
+          baseY: 0.15,
+          speed: 2 + Math.random() * 2,
+          offset: Math.random() * Math.PI * 2
+        };
+        scene.add(wave);
+        pondWaves.push(wave);
+      }
+      
+      for (let i = 0; i < 16; i++) {
+        const angle = (i / 16) * Math.PI * 2;
+        const stoneSize = 0.4 + Math.random() * 0.3;
+        const stone = new THREE.Mesh(
+          new THREE.SphereGeometry(stoneSize, 8, 8),
+          new THREE.MeshStandardMaterial({ color: 0x808080, roughness: 0.9, metalness: 0.1 })
+        );
+        stone.position.set(
+          pond.position.x + Math.cos(angle) * 6.8,
+          0.25,
+          pond.position.z + Math.sin(angle) * 6.8
+        );
+        stone.scale.y = 0.6;
+        stone.castShadow = true;
+        scene.add(stone);
+      }
+      
+      for (let i = 0; i < 8; i++) {
+        const lotus = new THREE.Group();
+        const pad = new THREE.Mesh(
+          new THREE.CircleGeometry(0.6, 16),
+          new THREE.MeshStandardMaterial({ color: 0x228b22, roughness: 0.6, metalness: 0.2 })
+        );
+        pad.rotation.x = -Math.PI/2;
+        pad.position.y = 0.12;
+        lotus.add(pad);
+        const flower = new THREE.Mesh(
+          new THREE.SphereGeometry(0.2, 12, 12),
+          new THREE.MeshStandardMaterial({ 
+            color: 0xffb6c1, roughness: 0.4,
+            emissive: 0xff69b4, emissiveIntensity: 0.2
+          })
+        );
+        flower.position.y = 0.2;
+        flower.scale.y = 0.5;
+        lotus.add(flower);
+        const angle = (i / 8) * Math.PI * 2 + Math.random();
+        lotus.position.set(
+          pond.position.x + Math.cos(angle) * 4,
+          0,
+          pond.position.z + Math.sin(angle) * 4
+        );
+        scene.add(lotus);
+      }
+    }
+
+    for (let i = 0; i < zone.count; i++) {
+      let mesh;
+      if (zone.type === 'cow') mesh = createCow();
+      else if (zone.type === 'sheep') mesh = createSheep();
+      else if (zone.type === 'pig') mesh = createPig();
+      else if (zone.type === 'chicken') mesh = createChicken();
+      else if (zone.type === 'goat') mesh = createGoat();
+      else if (zone.type === 'rabbit') mesh = createRabbit();
+      else if (zone.type === 'horse') mesh = createHorse();
+      else if (zone.type === 'duck') mesh = createDuck();
+      else if (zone.type === 'alpaca') mesh = createAlpaca();
+      else if (zone.type === 'peacock') mesh = createPeacock();
+      
+      const ax = zone.x1 + 1 + Math.random() * (zone.x2 - zone.x1 - 2);
+      const az = zone.z1 + 1 + Math.random() * (zone.z2 - zone.z1 - 2);
+      mesh.position.set(ax, 0, az);
+      scene.add(mesh);
+      
+      state.animals.push({
+        id: zone.type + '_' + i,
+        type: zone.type,
+        name: zone.name.replace('区','').replace('舍','').replace('窝','').replace('厩','').replace('塘','').replace('园','') + (i+1),
+        product: ANIMAL_CONFIG[zone.type].product,
+        mesh: mesh,
+        busy: false,
+        timer: 0,
+        hunger: 100,
+        love: 0,
+        isPregnant: false,
+        pregnancyTimer: 0,
+        isBaby: false,
+        growTimer: 0,
+        hungerRate: 2 + Math.random() * 2,
+        targetX: ax,
+        targetZ: az,
+        wanderTimer: Math.random() * 3,
+        zone: zone
+      });
+    }
+  });
+}
+
+function createCow() { return createBasicAnimal(0xffffff, 0x2c3e50, 1.8, 1.1, 1.0, 0.7); }
+function createSheep() { 
+  const g = new THREE.Group();
+  const body = new THREE.Mesh(new THREE.SphereGeometry(0.7, 12, 12), new THREE.MeshStandardMaterial({ color: 0xf5f5dc }));
+  body.position.set(0, 0.9, 0); body.scale.set(1.3, 1.1, 1.1); body.castShadow = true; g.add(body);
+  const head = new THREE.Mesh(new THREE.BoxGeometry(0.4, 0.4, 0.4), new THREE.MeshStandardMaterial({ color: 0x2c3e50 }));
+  head.position.set(0.9, 1.0, 0); g.add(head);
+  return g;
+}
+function createPig() {
+  const g = new THREE.Group();
+  const mat = new THREE.MeshStandardMaterial({ color: 0xffb6c1 });
+  const body = new THREE.Mesh(new THREE.BoxGeometry(1.4, 0.9, 0.8), mat); body.position.set(0, 0.7, 0); body.castShadow = true; g.add(body);
+  const head = new THREE.Mesh(new THREE.BoxGeometry(0.6, 0.6, 0.65), mat); head.position.set(0.85, 0.85, 0); g.add(head);
+  const snout = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.18, 0.12, 10), new THREE.MeshStandardMaterial({ color: 0xff69b4 }));
+  snout.rotation.z = Math.PI/2; snout.position.set(1.15, 0.8, 0); g.add(snout);
+  return g;
+}
+function createChicken() {
+  const g = new THREE.Group();
+  const mat = new THREE.MeshStandardMaterial({ color: 0xffffff });
+  const body = new THREE.Mesh(new THREE.SphereGeometry(0.45, 12, 12), mat); body.position.set(0, 0.55, 0); body.scale.set(1, 0.9, 0.8); body.castShadow = true; g.add(body);
+  const head = new THREE.Mesh(new THREE.SphereGeometry(0.22, 10, 10), mat); head.position.set(0.4, 0.9, 0); g.add(head);
+  const comb = new THREE.Mesh(new THREE.ConeGeometry(0.1, 0.18, 6), new THREE.MeshStandardMaterial({ color: 0xe74c3c })); comb.position.set(0.4, 1.1, 0); g.add(comb);
+  return g;
+}
+function createGoat() {
+  const g = new THREE.Group();
+  const mat = new THREE.MeshStandardMaterial({ color: 0xd2b48c });
+  const body = new THREE.Mesh(new THREE.BoxGeometry(1.5, 0.9, 0.7), mat); body.position.set(0, 0.9, 0); body.castShadow = true; g.add(body);
+  const head = new THREE.Mesh(new THREE.BoxGeometry(0.45, 0.45, 0.45), mat); head.position.set(0.95, 1.2, 0); g.add(head);
+  return g;
+}
+function createRabbit() {
+  const g = new THREE.Group();
+  const mat = new THREE.MeshStandardMaterial({ color: 0xf0e6d2 });
+  const body = new THREE.Mesh(new THREE.SphereGeometry(0.35, 10, 10), mat); body.position.set(0, 0.4, 0); body.scale.set(1, 0.9, 1.2); body.castShadow = true; g.add(body);
+  const head = new THREE.Mesh(new THREE.SphereGeometry(0.22, 10, 10), mat); head.position.set(0.3, 0.55, 0); g.add(head);
+  const ear = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.35, 0.04), mat); ear.position.set(0.3, 0.9, 0.08); g.add(ear);
+  return g;
+}
+function createHorse() {
+  const g = new THREE.Group();
+  const mat = new THREE.MeshStandardMaterial({ color: 0x8b4513 });
+  const body = new THREE.Mesh(new THREE.BoxGeometry(2.2, 1.2, 0.9), mat); body.position.set(0, 1.3, 0); body.castShadow = true; g.add(body);
+  const neck = new THREE.Mesh(new THREE.BoxGeometry(0.4, 1.0, 0.5), mat); neck.position.set(1.2, 1.8, 0); neck.rotation.z = -0.4; g.add(neck);
+  const head = new THREE.Mesh(new THREE.BoxGeometry(0.7, 0.5, 0.5), mat); head.position.set(1.6, 2.3, 0); head.castShadow = true; g.add(head);
+  return g;
+}
+function createDuck() {
+  const g = new THREE.Group();
+  const body = new THREE.Mesh(new THREE.SphereGeometry(0.4, 10, 10), new THREE.MeshStandardMaterial({ color: 0x8b6914 })); body.position.set(0, 0.45, 0); body.scale.set(1, 0.8, 1.2); body.castShadow = true; g.add(body);
+  const head = new THREE.Mesh(new THREE.SphereGeometry(0.2, 10, 10), new THREE.MeshStandardMaterial({ color: 0x228b22 })); head.position.set(0.35, 0.7, 0); g.add(head);
+  const beak = new THREE.Mesh(new THREE.BoxGeometry(0.2, 0.06, 0.15), new THREE.MeshStandardMaterial({ color: 0xffa500 })); beak.position.set(0.55, 0.65, 0); g.add(beak);
+  return g;
+}
+
+function createAlpaca() {
+  const g = new THREE.Group();
+  const furMat = new THREE.MeshStandardMaterial({ 
+    color: 0xf5deb3, 
+    roughness: 0.9 
+  });
+  const body = new THREE.Mesh(new THREE.SphereGeometry(0.8, 12, 12), furMat);
+  body.position.set(0, 1.0, 0);
+  body.scale.set(1.3, 1, 1);
+  body.castShadow = true;
+  g.add(body);
+  const neck = new THREE.Mesh(new THREE.CylinderGeometry(0.2, 0.25, 1.2, 8), furMat);
+  neck.position.set(0.7, 1.8, 0);
+  neck.rotation.z = -0.2;
+  g.add(neck);
+  const head = new THREE.Mesh(new THREE.SphereGeometry(0.3, 10, 10), furMat);
+  head.position.set(1.0, 2.4, 0);
+  head.castShadow = true;
+  g.add(head);
+  const eyeMat = new THREE.MeshStandardMaterial({ color: 0x000000 });
+  const eye1 = new THREE.Mesh(new THREE.SphereGeometry(0.05, 6, 6), eyeMat);
+  eye1.position.set(1.25, 2.45, 0.15);
+  g.add(eye1);
+  const eye2 = new THREE.Mesh(new THREE.SphereGeometry(0.05, 6, 6), eyeMat);
+  eye2.position.set(1.25, 2.45, -0.15);
+  g.add(eye2);
+  for (let x of [-0.4, 0.4]) {
+    for (let z of [-0.3, 0.3]) {
+      const leg = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.1, 0.1, 0.8, 6),
+        furMat
+      );
+      leg.position.set(x, 0.4, z);
+      leg.castShadow = true;
+      g.add(leg);
+    }
+  }
+  return g;
+}
+
+function createPeacock() {
+  const g = new THREE.Group();
+  const bodyMat = new THREE.MeshStandardMaterial({ color: 0x1e88e5, metalness: 0.5, roughness: 0.4 });
+  const body = new THREE.Mesh(new THREE.SphereGeometry(0.4, 12, 12), bodyMat);
+  body.position.set(0, 0.8, 0);
+  body.scale.set(1, 0.9, 0.8);
+  body.castShadow = true;
+  g.add(body);
+  const neck = new THREE.Mesh(new THREE.CylinderGeometry(0.1, 0.15, 0.8, 8), bodyMat);
+  neck.position.set(0.3, 1.3, 0);
+  neck.rotation.z = -0.3;
+  g.add(neck);
+  const head = new THREE.Mesh(new THREE.SphereGeometry(0.18, 10, 10), bodyMat);
+  head.position.set(0.5, 1.7, 0);
+  head.castShadow = true;
+  g.add(head);
+  const crownMat = new THREE.MeshStandardMaterial({ color: 0x00e676 });
+  for (let i = 0; i < 3; i++) {
+    const feather = new THREE.Mesh(
+      new THREE.ConeGeometry(0.03, 0.2, 4),
+      crownMat
+    );
+    feather.position.set(0.5, 1.95, -0.05 + i * 0.05);
+    g.add(feather);
+  }
+  const tailMat = new THREE.MeshStandardMaterial({ 
+    color: 0x00c853, 
+    metalness: 0.6, 
+    roughness: 0.3,
+    emissive: 0x004d40,
+    emissiveIntensity: 0.2
+  });
+  const tailBase = new THREE.Group();
+  for (let i = 0; i < 12; i++) {
+    const angle = (i / 12) * Math.PI - Math.PI/2;
+    const feather = new THREE.Mesh(
+      new THREE.PlaneGeometry(0.15, 1.2),
+      tailMat
+    );
+    feather.position.set(
+      -0.5 + Math.cos(angle) * 0.3,
+      1.0 + Math.sin(angle) * 0.5,
+      0
+    );
+    feather.rotation.z = angle + Math.PI/2;
+    tailBase.add(feather);
+    
+    const eye = new THREE.Mesh(
+      new THREE.CircleGeometry(0.08, 8),
+      new THREE.MeshStandardMaterial({ color: 0xffd700, emissive: 0xffa000, emissiveIntensity: 0.3 })
+    );
+    eye.position.set(
+      -0.5 + Math.cos(angle) * 0.8,
+      1.0 + Math.sin(angle) * 0.9,
+      0.01
+    );
+    tailBase.add(eye);
+  }
+  g.add(tailBase);
+  for (let z of [-0.15, 0.15]) {
+    const leg = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.04, 0.04, 0.6, 6),
+      new THREE.MeshStandardMaterial({ color: 0x5d4037 })
+    );
+    leg.position.set(0, 0.3, z);
+    g.add(leg);
+  }
+  return g;
+}
+
+function createBasicAnimal(color, spotColor, bw, bh, bd, hw) {
+  const g = new THREE.Group();
+  const bodyMat = new THREE.MeshStandardMaterial({ color: color });
+  const spotMat = new THREE.MeshStandardMaterial({ color: spotColor });
+  const body = new THREE.Mesh(new THREE.BoxGeometry(bw, bh, bd), bodyMat); body.position.set(0, bh/2 + 0.3, 0); body.castShadow = true; g.add(body);
+  if (spotColor) { const spot = new THREE.Mesh(new THREE.BoxGeometry(bw*0.3, bh*0.5, bd*0.5), spotMat); spot.position.set(-bw*0.2, bh/2 + 0.4, 0); g.add(spot); }
+  const head = new THREE.Mesh(new THREE.BoxGeometry(hw, hw, hw), bodyMat); head.position.set(bw/2 + hw/2, bh/2 + 0.5, 0); head.castShadow = true; g.add(head);
+  return g;
+}
+
+function createHarvester() {
+  harvester = new THREE.Group();
+  scene.add(harvester);
+  const hBody = new THREE.Mesh(
+    new THREE.BoxGeometry(2.4, 1.4, 1.8),
+    new THREE.MeshStandardMaterial({ 
+      color: 0xe74c3c, 
+      metalness: 0.7, 
+      roughness: 0.3,
+      emissive: 0x3a0000,
+      emissiveIntensity: 0.1
+    })
+  );
+  hBody.position.set(0, 1.1, 0); hBody.castShadow = true; harvester.add(hBody);
+  const trimMat = new THREE.MeshStandardMaterial({ color: 0xf1c40f, metalness: 0.95, roughness: 0.2 });
+  const trim1 = new THREE.Mesh(new THREE.BoxGeometry(2.5, 0.08, 1.85), trimMat);
+  trim1.position.set(0, 1.5, 0); harvester.add(trim1);
+  const trim2 = new THREE.Mesh(new THREE.BoxGeometry(2.5, 0.08, 1.85), trimMat);
+  trim2.position.set(0, 0.7, 0); harvester.add(trim2);
+  const cabin = new THREE.Mesh(
+    new THREE.BoxGeometry(1.4, 1.0, 1.6),
+    new THREE.MeshStandardMaterial({ color: 0x1a1a1a, metalness: 0.6, roughness: 0.4 })
+  );
+  cabin.position.set(-0.2, 2.3, 0); cabin.castShadow = true; harvester.add(cabin);
+  const exhaust = new THREE.Mesh(
+    new THREE.CylinderGeometry(0.1, 0.12, 1.0, 8),
+    new THREE.MeshStandardMaterial({ color: 0x2c3e50, metalness: 0.8 })
+  );
+  exhaust.position.set(-0.8, 2.5, 0.6); harvester.add(exhaust);
+  const headlightMat = new THREE.MeshStandardMaterial({
+    color: 0xffffcc,
+    emissive: 0xffffaa,
+    emissiveIntensity: 0.8
+  });
+  const headlight1 = new THREE.Mesh(new THREE.SphereGeometry(0.12, 8, 8), headlightMat);
+  headlight1.position.set(1.2, 1.3, 0.7); harvester.add(headlight1);
+  const headlight2 = new THREE.Mesh(new THREE.SphereGeometry(0.12, 8, 8), headlightMat);
+  headlight2.position.set(1.2, 1.3, -0.7); harvester.add(headlight2);
+  rebuildBlades();
+  const wheelMat = new THREE.MeshStandardMaterial({ color: 0x1a1a1a, roughness: 0.8 });
+  for (let x of [-0.8, 0.8]) { for (let z of [-1.0, 1.0]) {
+    const wheel = new THREE.Mesh(new THREE.CylinderGeometry(0.55, 0.55, 0.35, 20), wheelMat);
+    wheel.rotation.z = Math.PI/2; wheel.position.set(x, 0.55, z); wheel.castShadow = true; harvester.add(wheel);
+    const hub = new THREE.Mesh(new THREE.CylinderGeometry(0.2, 0.2, 0.36, 8), trimMat);
+    hub.rotation.z = Math.PI/2; hub.position.set(x, 0.55, z); harvester.add(hub);
+  }}
+  harvester.position.set(state.harvesterPos.x, 0, state.harvesterPos.z);
+  harvester.rotation.y = state.harvesterPos.angle;
+}
+
+function rebuildBlades() {
+  state.bladeMeshes.forEach(b => harvester.remove(b));
+  state.bladeMeshes = [];
+  const bladeMat = new THREE.MeshStandardMaterial({ color: 0xbdc3c7, metalness: 0.9 });
+  for (let idx = 0; idx < state.bladeLevel; idx++) {
+    const cutter = new THREE.Group();
+    for (let i = 0; i < 8; i++) { 
+      const blade = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.06, 2.0), bladeMat); 
+      blade.rotation.y = (i / 8) * Math.PI; 
+      cutter.add(blade); 
+    }
+    const totalWidth = (state.bladeLevel - 1) * 1.2;
+    cutter.position.set(2.1, 0.6, -totalWidth / 2 + idx * 1.2);
+    harvester.add(cutter);
+    state.bladeMeshes.push(cutter);
+  }
+}
+
+function createFarmerModel() {
+  farmer = new THREE.Group();
+  const body = new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.8, 0.3), new THREE.MeshStandardMaterial({ color: 0x3498db })); body.position.set(0, 1.0, 0); body.castShadow = true; farmer.add(body);
+  const head = new THREE.Mesh(new THREE.SphereGeometry(0.25, 10, 10), new THREE.MeshStandardMaterial({ color: 0xf5cba7 })); head.position.set(0, 1.65, 0); farmer.add(head);
+  const hat = new THREE.Mesh(new THREE.ConeGeometry(0.35, 0.3, 8), new THREE.MeshStandardMaterial({ color: 0xd4a017 })); hat.position.set(0, 1.95, 0); farmer.add(hat);
+  farmer.position.set(state.farmerPos.x, 0, state.farmerPos.z);
+  farmer.rotation.y = state.farmerPos.angle;
+  scene.add(farmer);
+}
+
+function createDecorations() {
+  const barn = new THREE.Group();
+  const barnBody = new THREE.Mesh(new THREE.BoxGeometry(6, 4, 5), new THREE.MeshStandardMaterial({ color: 0x8b0000 }));
+  barnBody.position.set(0, 2, 0); barnBody.castShadow = true; barn.add(barnBody);
+  const roof = new THREE.Mesh(new THREE.ConeGeometry(4.5, 2, 4), new THREE.MeshStandardMaterial({ color: 0x654321 }));
+  roof.position.set(0, 5, 0); roof.rotation.y = Math.PI / 4; roof.castShadow = true; barn.add(roof);
+  barn.position.set(-55, 0, 20); scene.add(barn);
+
+  const market = new THREE.Group();
+  const marketBody = new THREE.Mesh(
+    new THREE.BoxGeometry(5, 3, 4),
+    new THREE.MeshStandardMaterial({ color: 0x8d6e63 })
+  );
+  marketBody.position.y = 1.5;
+  marketBody.castShadow = true;
+  market.add(marketBody);
+  const marketRoof = new THREE.Mesh(
+    new THREE.ConeGeometry(4, 1.5, 4),
+    new THREE.MeshStandardMaterial({ color: 0x5d4037 })
+  );
+  marketRoof.position.y = 3.75;
+  marketRoof.rotation.y = Math.PI/4;
+  market.add(marketRoof);
+  const sign = new THREE.Mesh(
+    new THREE.BoxGeometry(3, 0.8, 0.1),
+    new THREE.MeshStandardMaterial({ 
+      color: 0xffeb3b,
+      emissive: 0xffa000,
+      emissiveIntensity: 0.3
+    })
+  );
+  sign.position.set(0, 2.5, 2.05);
+  market.add(sign);
+  market.position.set(55, 0, 0);
+  scene.add(market);
+
+  for (let i = 0; i < 15; i++) {
+    const tree = new THREE.Group();
+    const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.3, 0.4, 2, 8), new THREE.MeshStandardMaterial({ color: 0x8b4513 }));
+    trunk.position.set(0, 1, 0); trunk.castShadow = true; tree.add(trunk);
+    const leaves = new THREE.Mesh(new THREE.SphereGeometry(1.5, 10, 10), new THREE.MeshStandardMaterial({ color: 0x228b22 }));
+    leaves.position.set(0, 3, 0); leaves.castShadow = true; tree.add(leaves);
+    tree.position.set((Math.random() - 0.5) * 150, 0, (Math.random() - 0.5) * 150);
+    scene.add(tree);
+  }
+}
+
+function toggleMode() {
+  if (state.mode === 'driving') {
+    state.mode = 'walking';
+    state.farmerPos.x = state.harvesterPos.x; state.farmerPos.z = state.harvesterPos.z; state.farmerPos.angle = state.harvesterPos.angle;
+    farmer.position.set(state.farmerPos.x, 0, state.farmerPos.z); farmer.rotation.y = state.farmerPos.angle;
+    farmer.visible = true; harvester.visible = false;
+    const el = document.getElementById('modeIndicator');
+    if (el) el.textContent = '🚶 步行模式';
+  } else {
+    state.mode = 'driving';
+    state.farmerPos.x = state.harvesterPos.x; state.farmerPos.z = state.harvesterPos.z;
+    farmer.position.set(state.farmerPos.x, 0, state.farmerPos.z);
+    farmer.visible = false; harvester.visible = true;
+    const el = document.getElementById('modeIndicator');
+    if (el) el.textContent = '🚜 驾驶模式';
+  }
+}
+
+function hireWorker() {
+  if (state.coins < 500) { showToast('💰 金币不足！'); return; }
+  if (state.workers >= 5) { showToast('👷 工人数量已达上限 (5人)！'); return; }
+  state.coins -= 500;
+  state.workers += 1;
+  const worker = new THREE.Group();
+  const body = new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.8, 0.3), new THREE.MeshStandardMaterial({ color: 0xe67e22 }));
+  body.position.set(0, 1.0, 0); body.castShadow = true; worker.add(body);
+  const head = new THREE.Mesh(new THREE.SphereGeometry(0.25, 10, 10), new THREE.MeshStandardMaterial({ color: 0xf5cba7 }));
+  head.position.set(0, 1.65, 0); worker.add(head);
+  const hat = new THREE.Mesh(new THREE.CylinderGeometry(0.3, 0.3, 0.2, 8), new THREE.MeshStandardMaterial({ color: 0xf1c40f }));
+  hat.position.set(0, 1.9, 0); worker.add(hat);
+  worker.position.set(-2 + (state.workers - 1) * 1.2, 0, 2);
+  scene.add(worker);
+  state.workerMeshes.push(worker);
+  music.playSoundEffect('buy');
+  showToast(`👷 成功雇佣第 ${state.workers} 名工人！`);
+  updateUI();
+}
+
+function feedAllAnimals() {
+  const hungryAnimals = state.animals.filter(a => !a.busy && !a.isBaby && a.hunger < 80);
+  if (hungryAnimals.length === 0) { showToast('没有需要喂养的动物'); return; }
+  const needs = {};
+  hungryAnimals.forEach(a => {
+    const req = ANIMAL_CONFIG[a.type];
+    needs[req.item] = (needs[req.item] || 0) + req.amount;
+  });
+  for (let item in needs) {
+    if ((state.inventory[item] || 0) < needs[item]) {
+      const itemName = ANIMAL_CONFIG[hungryAnimals.find(a => ANIMAL_CONFIG[a.type].item === item).type].name;
+      showToast(`🟡 ${itemName}不足！需要 ${needs[item]} 个`);
+      return;
+    }
+  }
+  for (let item in needs) state.inventory[item] -= needs[item];
+  hungryAnimals.forEach(a => {
+    a.hunger = 100; a.busy = true; a.timer = 12;
+    a.love = Math.min(100, a.love + 20);
+    if (a.love >= 100 && !a.isPregnant && !a.isBaby) startPregnancy(a);
+  });
+  state.pressure = Math.max(0, state.pressure - hungryAnimals.length * 0.5);
+  music.playSoundEffect('feed');
+  showToast(`🍽️ 成功喂养 ${hungryAnimals.length} 只动物！`);
+  updateUI();
+}
+
+function emergencyFeed() {
+  const starving = state.animals
+    .filter(a => !a.busy && !a.isBaby && a.hunger < 30)
+    .sort((a, b) => a.hunger - b.hunger)
+    .slice(0, 5);
+  if (starving.length === 0) { showToast('✅ 没有动物处于危险状态！'); return; }
+  const needs = {};
+  starving.forEach(a => {
+    const req = ANIMAL_CONFIG[a.type];
+    needs[req.item] = (needs[req.item] || 0) + req.amount;
+  });
+  for (let item in needs) {
+    if ((state.inventory[item] || 0) < needs[item]) {
+      showToast(`🟡 ${item}不足！需要 ${needs[item]} 个`);
+      return;
+    }
+  }
+  for (let item in needs) state.inventory[item] -= needs[item];
+  starving.forEach(a => {
+    a.hunger = 100; a.busy = true; a.timer = 12;
+    a.love = Math.min(100, a.love + 30);
+    if (a.love >= 100 && !a.isPregnant) startPregnancy(a);
+  });
+  state.pressure = Math.max(0, state.pressure - 10);
+  music.playSoundEffect('feed');
+  showToast(`🚨 紧急救援 ${starving.length} 只濒危动物！`);
+  updateUI();
+}
+
+function startPregnancy(animal) {
+  animal.isPregnant = true;
+  animal.pregnancyTimer = ANIMAL_CONFIG[animal.type].gestationTime;
+  showToast(`❤️ ${animal.name} 坠入爱河！`);
+}
+
+function giveBirth(animal) {
+  animal.isPregnant = false;
+  animal.love = 0;
+  const config = ANIMAL_CONFIG[animal.type];
+  let babyMesh;
+  if (animal.type === 'cow') babyMesh = createCow();
+  else if (animal.type === 'sheep') babyMesh = createSheep();
+  else if (animal.type === 'pig') babyMesh = createPig();
+  else if (animal.type === 'chicken') babyMesh = createChicken();
+  else if (animal.type === 'goat') babyMesh = createGoat();
+  else if (animal.type === 'rabbit') babyMesh = createRabbit();
+  else if (animal.type === 'horse') babyMesh = createHorse();
+  else if (animal.type === 'duck') babyMesh = createDuck();
+  else if (animal.type === 'alpaca') babyMesh = createAlpaca();
+  else if (animal.type === 'peacock') babyMesh = createPeacock();
+  babyMesh.scale.set(config.babyScale, config.babyScale, config.babyScale);
+  babyMesh.traverse(child => {
+    if (child.isMesh) {
+      child.material = child.material.clone();
+      child.material.emissive = new THREE.Color(0x222222);
+    }
+  });
+  babyMesh.position.copy(animal.mesh.position);
+  scene.add(babyMesh);
+  state.animals.push({
+    id: animal.type + '_baby_' + Date.now(),
+    type: animal.type,
+    name: animal.name + '的宝宝',
+    product: config.product,
+    mesh: babyMesh,
+    busy: false, timer: 0, hunger: 100, love: 0,
+    isPregnant: false, pregnancyTimer: 0,
+    isBaby: true, growTimer: 30, hungerRate: 0,
+    targetX: animal.targetX, targetZ: animal.targetZ,
+    wanderTimer: Math.random() * 3,
+    zone: animal.zone
+  });
+  music.playSoundEffect('feed');
+  showToast(`🎉 ${animal.name} 生下了宝宝！`);
+  state.pressure = Math.min(100, state.pressure + 2);
+  checkAchievements();
+  updateUI();
+}
+
+function feedAnimal(index) {
+  const a = state.animals[index];
+  if (a.isBaby) { showToast(`${a.name}还小，喝奶就好啦`); return; }
+  if (a.busy) { showToast(`${a.name}正在工作`); return; }
+  const req = ANIMAL_CONFIG[a.type];
+  if ((state.inventory[req.item] || 0) < req.amount) { 
+    showToast(`🟡 需要 ${req.amount}个${req.name}`); 
+    return; 
+  }
+  state.inventory[req.item] -= req.amount;
+  a.hunger = 100; a.busy = true; a.timer = 12;
+  a.love = Math.min(100, a.love + 20);
+  if (a.love >= 100 && !a.isPregnant) startPregnancy(a);
+  state.pressure = Math.max(0, state.pressure - 0.5);
+  music.playSoundEffect('feed');
+  showToast(`🍽️ 喂给 ${a.name}！`);
+  updateUI();
+}
+
+function checkLoveStatus() {
+  const pregnant = state.animals.filter(a => a.isPregnant).length;
+  const babies = state.animals.filter(a => a.isBaby).length;
+  const readyToLove = state.animals.filter(a => !a.isBaby && !a.isPregnant && a.love > 80).length;
+  const starving = state.animals.filter(a => !a.isBaby && a.hunger < 30).length;
+  const hour = Math.floor(state.gameTime / 60);
+  const timeStr = String(hour).padStart(2, '0') + ':' + String(Math.floor(state.gameTime % 60)).padStart(2, '0');
+  
+  let msg = `📊 状态报告:\n`;
+  msg += `🕐 时间: ${timeStr} (第${state.dayCount}天)\n`;
+  msg += `⭐ 等级: Lv.${state.level} (XP: ${state.levelXP}/${getLevelRequirement(state.level)})\n`;
+  msg += `🐾 动物总数: ${state.animals.length}\n`;
+  msg += `🤰 怀孕中: ${pregnant}\n`;
+  msg += `👶 幼崽: ${babies}\n`;
+  msg += `❤️ 渴望恋爱: ${readyToLove}\n`;
+  msg += `⚠️ 饥饿濒危: ${starving}\n`;
+  msg += `🔥 压力: ${state.pressure.toFixed(0)}%\n`;
+  msg += `📈 饥饿倍率: ${getHungerMultiplier().toFixed(2)}x`;
+  showToast(msg);
+}
+
+function sell(type, price) {
+  if (state.products[type] < 1) { showToast('没有产品'); return; }
+  state.products[type] -= 1;
+  state.coins += price;
+  state.totalCoinsEarned += price;
+  state.totalProductsSold += 1;
+  addXP(price);
+  music.playSoundEffect('sell');
+  showToast(`💰 +${price}`);
+  checkAchievements();
+  updateUI();
+  updateProductList();
+}
+
+function sellAll() {
+  let total = 0;
+  for (let type in state.products) {
+    if (state.products[type] > 0) {
+      total += state.products[type] * PRODUCT_INFO[type].price;
+      state.totalProductsSold += state.products[type];
+      state.products[type] = 0;
+    }
+  }
+  if (total === 0) { showToast('仓库是空的！'); return; }
+  state.coins += total;
+  state.totalCoinsEarned += total;
+  addXP(total / 2);
+  music.playSoundEffect('sell');
+  showToast(`💰 一键出售！获得 ${total} 金币`);
+  checkAchievements();
+  updateUI();
+  updateProductList();
+}
+
+function buyItem(type, cost) {
+  if (state.coins < cost) { showToast('💰 金币不足！'); return; }
+  if (type === 'fertilizer') {
+    state.coins -= cost;
+    state.plots.forEach(p => {
+      if (p.state === 'growing' || p.state === 'empty') {
+        p.state = 'ready'; p.progress = 100;
+        p.cropMesh.visible = true; p.cropMesh.scale.set(1, 1, 1);
+      }
+    });
+    music.playSoundEffect('buy');
+    showToast('🌱 农田瞬间成熟！');
+  } else if (type === 'speed') {
+    if (state.upgrades.speedBought) { showToast('⚙️ 已升级！'); return; }
+    state.coins -= cost; state.harvesterPos.maxSpeed = 15; state.upgrades.speedBought = true;
+    const btn = document.getElementById('btnUpgradeSpeed');
+    if (btn) { btn.disabled = true; btn.textContent = '已购买'; }
+    music.playSoundEffect('buy');
+    showToast('⚙️ 速度+50%！');
+  } else if (type === 'autoHarvest') {
+    if (state.upgrades.autoHarvest) { showToast('🤖 已购买！'); return; }
+    state.coins -= cost; state.upgrades.autoHarvest = true;
+    const btn = document.getElementById('btnAutoHarvest');
+    if (btn) { btn.disabled = true; btn.textContent = '已购买'; }
+    music.playSoundEffect('buy');
+    showToast('🤖 自动收割启动！');
+  } else if (type === 'autoFeed') {
+    if (state.upgrades.autoFeed) { showToast('🤖 已购买！'); return; }
+    state.coins -= cost; state.upgrades.autoFeed = true;
+    const btn = document.getElementById('btnAutoFeed');
+    if (btn) { btn.disabled = true; btn.textContent = '已购买'; }
+    music.playSoundEffect('buy');
+    showToast('🤖 自动喂食启动！');
+  } else if (type === 'train') {
+    if (state.upgrades.train) { showToast('🚂 已购买！'); return; }
+    state.coins -= cost; state.upgrades.train = true;
+    trainActive = true;
+    trainMesh.visible = true;
+    const btn = document.getElementById('btnTrain');
+    if (btn) { btn.disabled = true; btn.textContent = '已购买'; }
+    music.playSoundEffect('train');
+    showToast('🚂 小火车启动！');
+  } else if (type === 'expandFarm') {
+    state.coins -= cost;
+    const rowsToAdd = 5;
+    const startZ = FARM_START_Z + currentFarmRows * PLOT_SIZE;
+    const plotMat = new THREE.MeshStandardMaterial({ color: 0x8b4513, roughness: 1.0 });
+    const plotGeo = new THREE.BoxGeometry(PLOT_SIZE*0.95, 0.25, PLOT_SIZE*0.95);
+    let addedCount = 0;
+    for (let i = 0; i < currentFarmCols; i++) {
+      for (let j = 0; j < rowsToAdd; j++) {
+        const x = FARM_START_X + i * PLOT_SIZE;
+        const z = startZ + j * PLOT_SIZE;
+        const plot = new THREE.Mesh(plotGeo, plotMat);
+        plot.position.set(x, 0.125, z); plot.receiveShadow = true; scene.add(plot);
+        const crop = createCropModel(getCropType(i));
+        crop.position.set(x, 0.25, z); crop.visible = false; scene.add(crop);
+        state.plots.push({ mesh: plot, cropMesh: crop, cropType: getCropType(i), state: 'empty', progress: 0, x: x, z: z, autoPlantTimer: Math.random() * 10 });
+        addedCount++;
+      }
+    }
+    currentFarmRows += rowsToAdd;
+    music.playSoundEffect('buy');
+    showToast(`🚜 新增 ${addedCount} 块农田！`);
+  } else if (type === 'stressRelief') {
+    state.coins -= cost;
+    state.pressure = Math.max(0, state.pressure - 30);
+    music.playSoundEffect('buy');
+    showToast('💊 压力大幅缓解！');
+  } else if (type === 'shield') {
+    state.coins -= cost;
+    shieldActive = true;
+    shieldTimer = 30;
+    music.playSoundEffect('buy');
+    showToast('🛡️ 护盾激活30秒！');
+  }
+  updateUI();
+}
+
+function buyBlade() {
+  const cost = getBladeUpgradeCost();
+  if (state.bladeLevel >= state.maxBladeLevel) { showToast('🔪 已满级！'); return; }
+  if (state.coins < cost) { showToast('💰 金币不足！'); return; }
+  state.coins -= cost; state.bladeLevel += 1;
+  rebuildBlades(); updateBladeUI(); updateUI();
+  music.playSoundEffect('buy');
+  showToast(`🔪 升级到 Lv.${state.bladeLevel}！`);
+  checkAchievements();
+}
+
+function updateBladeUI() {
+  const bladeLevelEl = document.getElementById('bladeLevel');
+  const btn = document.getElementById('btnUpgradeBlade');
+  const costSpan = document.getElementById('bladeCost');
+  const desc = document.getElementById('bladeDesc');
+  if (bladeLevelEl) bladeLevelEl.textContent = state.bladeLevel;
+  const cost = getBladeUpgradeCost();
+  if (state.bladeLevel >= state.maxBladeLevel) {
+    if (btn) btn.disabled = true;
+    if (costSpan) costSpan.textContent = '已满级';
+    if (desc) desc.textContent = `当前${state.bladeLevel}刀（最高）`;
+  } else {
+    if (costSpan) costSpan.textContent = cost;
+    if (desc) desc.textContent = `${state.bladeLevel}刀→${state.bladeLevel+1}刀`;
+  }
+}
+
+function updateProductList() {
+  const list = document.getElementById('productList');
+  if (!list) return;
+  list.innerHTML = '';
+  for (let type in PRODUCT_INFO) {
+    const info = PRODUCT_INFO[type];
+    const row = document.createElement('div');
+    row.className = 'product-row';
+    row.innerHTML = `<span>${info.icon} ${info.name} ×<span id="${type}">${state.products[type]}</span></span>
+                     <button class="sell-btn" onclick="window.sellProduct('${type}', ${info.price})">卖+${info.price}</button>`;
+    list.appendChild(row);
+  }
+}
+
+function processAllStraw() {
+  if (state.straw <= 0) { showToast('🌾 没有稻草'); return; }
+  const amount = state.straw;
+  state.straw = 0;
+  state.inventory.hay += amount;
+  music.playSoundEffect('harvest');
+  showToast(`⚙️ 加工 ${amount} 个干草！`);
+  updateUI();
+}
+
+// 暴露全局函数
+window.sellProduct = sell;
+window.buyItem = buyItem;
+window.hireWorker = hireWorker;
+window.buyBlade = buyBlade;
+window.sellAll = sellAll;
+window.processAllStraw = processAllStraw;
+window.feedAllAnimals = feedAllAnimals;
+window.checkLoveStatus = checkLoveStatus;
+window.toggleMode = toggleMode;
+window.emergencyFeed = emergencyFeed;
+window.triggerRandomEvent = triggerRandomEvent;
+window.goToSleep = goToSleep;
+
+window.toggleMusic = function() {
+  if (music.isPlaying) {
+    music.stop();
+    const btn = document.getElementById('musicToggle');
+    if (btn) btn.textContent = '🔇';
+  } else {
+    music.start();
+    const btn = document.getElementById('musicToggle');
+    if (btn) btn.textContent = '🎵';
+  }
+};
+
+window.changeVolume = function(value) {
+  music.setVolume(value);
+  const lbl = document.getElementById('volumeLabel');
+  if (lbl) lbl.textContent = value + '%';
+};
+
+function updateUI() {
+  const coinsEl = document.getElementById('coins');
+  if (coinsEl) coinsEl.textContent = state.coins;
+  const strawEl = document.getElementById('straw');
+  if (strawEl) strawEl.textContent = state.straw;
+  const hayEl = document.getElementById('hay');
+  if (hayEl) hayEl.textContent = state.inventory.hay;
+  const cornEl = document.getElementById('corn');
+  if (cornEl) cornEl.textContent = state.inventory.corn;
+  const carrotEl = document.getElementById('carrot');
+  if (carrotEl) carrotEl.textContent = state.inventory.carrot;
+  const tomatoEl = document.getElementById('tomato');
+  if (tomatoEl) tomatoEl.textContent = state.inventory.tomato;
+  const pumpkinEl = document.getElementById('pumpkin');
+  if (pumpkinEl) pumpkinEl.textContent = state.inventory.pumpkin;
+  const sunflowerEl = document.getElementById('sunflower');
+  if (sunflowerEl) sunflowerEl.textContent = state.inventory.sunflower;
+  const workersEl = document.getElementById('workers');
+  if (workersEl) workersEl.textContent = state.workers;
+  const babyCount = state.animals.filter(a => a.isBaby).length;
+  const babiesEl = document.getElementById('babies');
+  if (babiesEl) babiesEl.textContent = babyCount;
+  const pressureEl = document.getElementById('pressure');
+  if (pressureEl) pressureEl.textContent = state.pressure.toFixed(0);
+  const pressureStat = document.getElementById('pressureStat');
+  if (pressureStat) {
+    if (state.pressure > 70) pressureStat.classList.add('danger');
+    else pressureStat.classList.remove('danger');
+  }
+  const levelEl = document.getElementById('level');
+  if (levelEl) levelEl.textContent = state.level;
+  for (let type in state.products) {
+    const el = document.getElementById(type);
+    if (el) el.textContent = state.products[type];
+  }
+}
+
+function showToast(msg) {
+  const t = document.getElementById('toast');
+  if (!t) return;
+  t.textContent = msg; t.classList.add('show');
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => t.classList.remove('show'), 2500);
+}
+
+function onKeyDown(e) {
+  if (state.isSleeping) return;
+  keys[e.key.toLowerCase()] = true;
+  if (e.key.toLowerCase() === 'f') toggleMode();
+  if (e.key.toLowerCase() === 'z') goToSleep();
+  if (e.key === ' ' && state.mode === 'driving') {
+    e.preventDefault();
+    const hx = state.harvesterPos.x, hz = state.harvesterPos.z;
+    if (Math.hypot(hx - 0, hz - 0) < 4) {
+      if (state.machineState === 'idle' && state.straw > 0) {
+        state.straw -= 1; state.machineState = 'working'; state.machineProgress = 0;
+        music.playSoundEffect('harvest');
+        showToast('⚙️ 加工中...'); updateUI();
+      } else if (state.machineState === 'done') {
+        state.inventory.hay += 1; state.machineState = 'idle'; state.machineProgress = 0;
+        music.playSoundEffect('harvest');
+        showToast('🟡 干草+1'); updateUI();
+      } else if (state.straw === 0) { showToast('🌾 没有稻草'); }
+    } else {
+      let fed = false;
+      state.animals.forEach(a => {
+        if (!fed && !a.busy && !a.isBaby && a.hunger < 80) {
+          if (Math.hypot(hx - a.zone.troughX, hz - a.zone.troughZ) < 3) {
+            const req = ANIMAL_CONFIG[a.type];
+            if ((state.inventory[req.item] || 0) < req.amount) { showToast(`🟡 需要 ${req.amount}个${req.name}`); fed = true; return; }
+            state.inventory[req.item] -= req.amount;
+            a.hunger = 100; a.busy = true; a.timer = 12;
+            a.love = Math.min(100, a.love + 20);
+            if (a.love >= 100 && !a.isPregnant) startPregnancy(a);
+            state.pressure = Math.max(0, state.pressure - 0.5);
+            music.playSoundEffect('feed');
+            showToast(`🍽️ 喂给 ${a.name}！`); fed = true; updateUI();
+          }
+        }
+      });
+      if (!fed) showToast('⚠️ 靠近站点或投喂槽操作');
+    }
+  }
+}
+function onKeyUp(e) { keys[e.key.toLowerCase()] = false; }
+
+function onMouseDown(e) {
+  if (state.mode === 'walking' && !state.isSleeping) {
+    mouse.x = (e.clientX / window.innerWidth) * 2 - 1;
+    mouse.y = -(e.clientY / window.innerHeight) * 2 + 1;
+    const raycaster = new THREE.Raycaster();
+    raycaster.setFromCamera(mouse, camera);
+    const intersects = raycaster.intersectObjects(state.animals.map(a => a.mesh), true);
+    if (intersects.length > 0) {
+      let target = intersects[0].object;
+      while(target.parent && target.parent !== scene) target = target.parent;
+      const idx = state.animals.findIndex(a => a.mesh === target);
+      if (idx !== -1) feedAnimal(idx);
+    }
+  }
+}
+
+function onWindowResize() {
+  camera.aspect = window.innerWidth / window.innerHeight;
+  camera.updateProjectionMatrix();
+  renderer.setSize(window.innerWidth, window.innerHeight);
+}
+
+function animate() {
+  requestAnimationFrame(animate);
+  const now = performance.now();
+  const dt = 0.016;
+  
+  updateTimeOfDay(dt);
+  
+  state.pressureTimer += dt;
+  const pressureRate = Math.max(10, 20 - state.level);
+  if (state.pressureTimer >= pressureRate) {
+    state.pressure = Math.min(100, state.pressure + 1);
+    state.pressureTimer = 0;
+    if (state.pressure >= 70 && state.alertCooldown <= 0) {
+      music.playSoundEffect('alert');
+      showToast(`⚠️ 警告！压力值 ${state.pressure.toFixed(0)}%！`);
+      state.alertCooldown = 15;
+    }
+  }
+  if (state.alertCooldown > 0) state.alertCooldown -= dt;
+  
+  updateEvents(dt);
+  updateWolves(dt);
+  
+  if (pondMesh) {
+    pondMesh.material.opacity = 0.85 + Math.sin(now * 0.002) * 0.05;
+    pondMesh.material.emissiveIntensity = 0.25 + Math.sin(now * 0.003) * 0.1;
+  }
+  pondWaves.forEach((wave, i) => {
+    const time = now * 0.001;
+    wave.position.y = wave.userData.baseY + Math.sin(time * wave.userData.speed + wave.userData.offset) * 0.15;
+    wave.rotation.z = Math.sin(time * 2 + i) * 0.2;
+  });
+  
+  if (trainActive) {
+    trainProgress += dt * 0.1;
+    const angle = trainProgress * Math.PI * 2;
+    const trackRadius = 55;
+    trainMesh.position.x = Math.cos(angle) * trackRadius;
+    trainMesh.position.z = Math.sin(angle) * trackRadius;
+    trainMesh.rotation.y = -angle + Math.PI/2;
+    
+    if (trainProgress >= 1) {
+      trainProgress = 0;
+      let total = 0;
+      for (let type in state.products) {
+        if (state.products[type] > 0) {
+          total += state.products[type] * PRODUCT_INFO[type].price;
+          state.totalProductsSold += state.products[type];
+          state.products[type] = 0;
+        }
+      }
+      if (total > 0) {
+        state.coins += total;
+        state.totalCoinsEarned += total;
+        addXP(total / 2);
+        music.playSoundEffect('train');
+        showToast(`🚂 小火车运回 ${total} 金币！`);
+        checkAchievements();
+        updateUI();
+        updateProductList();
+      }
+    }
+  }
+  
+  if (!state.isSleeping) {
+    if (state.mode === 'driving') {
+      const h = state.harvesterPos;
+      if (keys['w'] || keys['arrowup']) h.speed = Math.min(h.maxSpeed, h.speed + 12 * dt);
+      else if (keys['s'] || keys['arrowdown']) h.speed = Math.max(-5, h.speed - 12 * dt);
+      else {
+        if (h.speed > 0) h.speed = Math.max(0, h.speed - 6 * dt);
+        else if (h.speed < 0) h.speed = Math.min(0, h.speed + 6 * dt);
+      }
+      if (keys['a'] || keys['arrowleft']) h.angle += 2.5 * dt * (h.speed !== 0 ? Math.sign(h.speed) : 0);
+      if (keys['d'] || keys['arrowright']) h.angle -= 2.5 * dt * (h.speed !== 0 ? Math.sign(h.speed) : 0);
+      h.x += Math.cos(h.angle) * h.speed * dt;
+      h.z -= Math.sin(h.angle) * h.speed * dt;
+      h.x = Math.max(-65, Math.min(50, h.x));
+      h.z = Math.max(-35, Math.min(50, h.z));
+      harvester.position.set(h.x, 0, h.z);
+      harvester.rotation.y = h.angle;
+      state.bladeMeshes.forEach(cutter => { cutter.rotation.x += dt * 15 * Math.abs(h.speed) / 10; });
+      if (Math.abs(h.speed) > 0.5) {
+        const harvestWidth = state.bladeLevel * 1.2;
+        state.plots.forEach(p => {
+          if (p.state === 'ready') {
+            const frontX = h.x + Math.cos(h.angle) * 1.8;
+            const frontZ = h.z - Math.sin(h.angle) * 1.8;
+            const dx = p.x - frontX, dz = p.z - frontZ;
+            const forward = dx * Math.cos(h.angle) - dz * Math.sin(h.angle);
+            const side = dx * Math.sin(h.angle) + dz * Math.cos(h.angle);
+            if (forward > -0.5 && forward < 1.5 && Math.abs(side) < harvestWidth / 2 + 0.5) {
+              p.state = 'empty'; p.progress = 0; p.cropMesh.visible = false;
+              p.autoPlantTimer = 3 + Math.random() * 5;
+              if (p.cropType === 'wheat') state.straw += 1;
+              else state.inventory[p.cropType] = (state.inventory[p.cropType] || 0) + 1;
+              music.playSoundEffect('harvest');
+              unlockAchievement('first_harvest');
+              updateUI();
+            }
+          }
+        });
+      }
+    } else {
+      const f = state.farmerPos;
+      let moving = false;
+      if (keys['w']) { f.x += Math.cos(f.angle) * 4 * dt; f.z -= Math.sin(f.angle) * 4 * dt; moving = true; }
+      if (keys['s']) { f.x -= Math.cos(f.angle) * 2.4 * dt; f.z += Math.sin(f.angle) * 2.4 * dt; moving = true; }
+      if (keys['a']) f.angle += 2 * dt;
+      if (keys['d']) f.angle -= 2 * dt;
+      f.x = Math.max(-65, Math.min(50, f.x)); f.z = Math.max(-35, Math.min(50, f.z));
+      farmer.position.set(f.x, 0, f.z); farmer.rotation.y = f.angle;
+    }
+  }
+  
+  if (state.workers > 0) {
+    state.workerTimer += dt;
+    if (state.workerTimer >= 1.5) {
+      if (state.straw > 0) {
+        state.straw -= 1;
+        state.inventory.hay += 1;
+        updateUI();
+      }
+      state.workerTimer = 0;
+    }
+    state.workerMeshes.forEach((w, i) => {
+      if (state.straw > 0) w.position.y = Math.abs(Math.sin(now * 0.01 + i)) * 0.2;
+      else w.position.y = 0;
+    });
+  }
+  
+  if (state.upgrades.autoHarvest) {
+    state.autoHarvestTimer -= dt;
+    if (state.autoHarvestTimer <= 0) {
+      let harvested = 0;
+      state.plots.forEach(p => {
+        if (p.state === 'ready' && harvested < 5) {
+          p.state = 'empty'; p.progress = 0; p.cropMesh.visible = false; p.autoPlantTimer = 3 + Math.random() * 5;
+          if (p.cropType === 'wheat') state.straw += 1; 
+          else state.inventory[p.cropType] = (state.inventory[p.cropType] || 0) + 1;
+          harvested++;
+        }
+      });
+      if (harvested > 0) {
+        unlockAchievement('first_harvest');
+        updateUI();
+      }
+      state.autoHarvestTimer = 2;
+    }
+  }
+  if (state.upgrades.autoFeed) {
+    state.autoFeedTimer -= dt;
+    if (state.autoFeedTimer <= 0) {
+      const hungry = state.animals.filter(a => !a.busy && !a.isBaby && a.hunger < 50);
+      if (hungry.length > 0) {
+        const a = hungry[0];
+        const req = ANIMAL_CONFIG[a.type];
+        if ((state.inventory[req.item] || 0) >= req.amount) {
+          state.inventory[req.item] -= req.amount;
+          a.hunger = 100; a.busy = true; a.timer = 12;
+          a.love = Math.min(100, a.love + 20);
+          if (a.love >= 100 && !a.isPregnant) startPregnancy(a);
+          state.pressure = Math.max(0, state.pressure - 0.5);
+          updateUI();
+        }
+      }
+      state.autoFeedTimer = 3;
+    }
+  }
+  
+  const stormActive = isEventActive('storm');
+  const festivalActive = isEventActive('harvest_festival');
+  const growthMultiplier = stormActive ? 0 : (festivalActive ? 2 : 1);
+  
+  state.plots.forEach(p => {
+    if (p.state === 'empty') {
+      p.autoPlantTimer -= dt;
+      if (p.autoPlantTimer <= 0) { p.state = 'growing'; p.progress = 0; p.cropMesh.visible = true; p.cropMesh.scale.set(0.1, 0.1, 0.1); }
+    } else if (p.state === 'growing') {
+      p.progress += dt * 5 * growthMultiplier;
+      const s = Math.min(1, p.progress / 100);
+      p.cropMesh.scale.set(s, s, s);
+      if (p.progress >= 100) p.state = 'ready';
+    } else if (p.state === 'ready') {
+      p.cropMesh.position.y = 0.25 + Math.sin(now*0.003 + p.x)*0.03;
+    }
+  });
+  
+  if (state.machineState === 'working') {
+    state.machineProgress += dt * 25;
+    if (state.bigGear) state.bigGear.rotation.x += dt * 8;
+    state.machineStationMesh.position.y = Math.sin(now*0.03) * 0.05;
+    if (state.machineProgress >= 100) {
+      state.machineState = 'done'; state.machineProgress = 100; state.machineStationMesh.position.y = 0; updateUI();
+    }
+  } else {
+    state.machineStationMesh.position.y = 0;
+  }
+  
+  const hungerMult = getHungerMultiplier();
+  
+  state.animals.forEach(a => {
+    if (!a.isBaby && !a.busy) { 
+      a.hunger -= a.hungerRate * hungerMult * dt; 
+      if (a.hunger < 0) a.hunger = 0; 
+      if (a.love > 0) a.love -= 0.5 * dt;
+    }
+    
+    if (a.isPregnant) {
+      a.pregnancyTimer -= dt;
+      a.mesh.position.y = Math.abs(Math.sin(now*0.005)) * 0.1 + 0.1;
+      if (a.pregnancyTimer <= 0) giveBirth(a);
+    } else if (a.isBaby) {
+      a.growTimer -= dt;
+      a.mesh.position.y = Math.abs(Math.sin(now*0.008)) * 0.05;
+      if (a.growTimer <= 0) {
+        a.isBaby = false;
+        a.mesh.scale.set(1, 1, 1);
+        a.mesh.traverse(child => {
+          if (child.isMesh) child.material.emissive = new THREE.Color(0x000000);
+        });
+        a.name = a.name.replace('的宝宝', '');
+        showToast(`🌟 ${a.name} 长大了！`);
+      }
+    } else if (a.busy) {
+      a.timer -= dt; 
+      a.mesh.position.y = Math.abs(Math.sin(now*0.005)) * 0.15;
+      if (a.timer <= 0) {
+        state.products[a.product] += 1; 
+        a.busy = false; a.timer = 0; a.mesh.position.y = 0;
+        updateUI(); updateProductList();
+      }
+    } else {
+      a.wanderTimer -= dt;
+      if (a.wanderTimer <= 0) {
+        a.targetX = a.zone.x1 + 1 + Math.random() * (a.zone.x2 - a.zone.x1 - 2);
+        a.targetZ = a.zone.z1 + 1 + Math.random() * (a.zone.z2 - a.zone.z1 - 2);
+        a.wanderTimer = 3 + Math.random() * 4;
+      }
+      const dx = a.targetX - a.mesh.position.x, dz = a.targetZ - a.mesh.position.z;
+      const dist = Math.hypot(dx, dz);
+      if (dist > 0.3) {
+        const speed = a.isBaby ? 0.6 : 1.2;
+        a.mesh.position.x += (dx/dist) * speed * dt; 
+        a.mesh.position.z += (dz/dist) * speed * dt;
+        const targetAngle = Math.atan2(dx, dz);
+        let diff = targetAngle - a.mesh.rotation.y;
+        while (diff > Math.PI) diff -= Math.PI*2; while (diff < -Math.PI) diff += Math.PI*2;
+        a.mesh.rotation.y += diff * 3 * dt;
+      }
+      if (!a.isPregnant) a.mesh.position.y = Math.abs(Math.sin(now*0.008 + a.mesh.position.x)) * 0.05;
+    }
+  });
+  
+  updateUI();
+  updateCamera();
+  renderer.render(scene, camera);
+}
+
+function updateCamera() {
+  let targetX, targetZ, targetY, lookX, lookZ;
+  if (state.mode === 'driving') {
+    const h = state.harvesterPos;
+    targetX = h.x - Math.cos(h.angle) * 12; targetZ = h.z + Math.sin(h.angle) * 12; targetY = 10;
+    lookX = h.x + Math.cos(h.angle) * 3; lookZ = h.z - Math.sin(h.angle) * 3;
+  } else {
+    const f = state.farmerPos;
+    targetX = f.x - Math.cos(f.angle) * 8; targetZ = f.z + Math.sin(f.angle) * 8; targetY = 6;
+    lookX = f.x + Math.cos(f.angle) * 2; lookZ = f.z - Math.sin(f.angle) * 2;
+  }
+  camera.position.x += (targetX - camera.position.x) * 0.1;
+  camera.position.z += (targetZ - camera.position.z) * 0.1;
+  camera.position.y += (targetY - camera.position.y) * 0.1;
+  camera.lookAt(lookX, 1, lookZ);
+}
+
+init();
+</script>
+</body>
+</html>
